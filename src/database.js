@@ -1,6 +1,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const logger = require('./logger');
+const remote = require('./remoteStore');
 const config = require('../config/default');
 
 const DATA_DIR = process.env.DATA_DIR
@@ -89,9 +90,11 @@ class Store {
     this.dirty.clear();
     try {
       if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+      const json = JSON.stringify(this.data, null, 2);
       const tmp = `${DB_FILE}.tmp`;
-      fs.writeFileSync(tmp, JSON.stringify(this.data, null, 2));
+      fs.writeFileSync(tmp, json);
       fs.renameSync(tmp, DB_FILE);
+      remote.sync(json);
     } catch (err) {
       logger.error('Failed to write database:', err.message);
     }
