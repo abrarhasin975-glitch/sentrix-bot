@@ -1,30 +1,48 @@
 name: SENTRIX keep-alive
 
-# Render's free plan spins a web service down after 15 minutes without traffic,
-# which would take the Discord bot offline. This workflow keeps pinging the
-# health endpoint so the bot stays connected 24/7.
+# Render's free plan puts a web service to sleep after 15 minutes without
+# traffic, which would take the Discord bot offline.
 #
-# It runs every 5 minutes and keeps pinging for ~12 minutes per run, so
-# consecutive runs overlap even when GitHub delays the schedule.
+# GitHub's cron scheduler is best-effort (runs can be delayed or skipped for a
+# new repository), so this workflow does not rely on it alone: every run queues
+# the next run itself, then keeps pinging /health every 3 minutes for ~5h30m.
+# The cron entry stays as a self-healer in case the chain ever breaks.
 
 on:
   schedule:
-    - cron: '*/5 * * * *'
+    - cron: '*/10 * * * *'
   workflow_dispatch:
 
 concurrency:
   group: keep-alive
   cancel-in-progress: false
 
+permissions:
+  contents: read
+  actions: write
+
 jobs:
   ping:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 350
     steps:
-      - name: Ping SENTRIX
+      - name: Queue the next run
+        env:
+          GH_PAT: ${{ secrets.SENTRIX_PAT }}
         run: |
-          for i in 1 2 3 4; do
+          code=$(curl -sS -o /dev/null -w '%{http_code}' -X POST \
+            -H "Authorization: Bearer $GH_PAT" \
+            -H "Accept: application/vnd.github+json" \
+            -H "Content-Type: application/json" \
+            https://api.github.com/repos/abrarhasin975-glitch/sentrix-bot/actions/workflows/keepalive.yml/dispatches \
+            -d '{"ref":"main"}' || true)
+          echo "next run queued -> HTTP $code"
+
+      - name: Keep SENTRIX awake
+        run: |
+          end=$((SECONDS + 19800))
+          while [ $SECONDS -lt $end ]; do
             code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 120 https://sentrix-bot.onrender.com/health || true)
-            echo "attempt $i -> HTTP $code"
-            sleep 120
+            echo "$(date -u +%H:%M:%S) -> HTTP $code"
+            sleep 180
           done
