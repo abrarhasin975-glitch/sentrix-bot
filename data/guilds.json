@@ -81,8 +81,8 @@
     "prefix": "!",
     "guard": true,
     "channels": {
-      "log": null,
-      "alert": null
+      "log": "1582098388403621952",
+      "alert": "1582069914020348077"
     },
     "whitelist": {
       "users": [],
