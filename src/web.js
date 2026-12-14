@@ -64,50 +64,6 @@ function startHealthServer(client) {
     res.set(SECURITY_HEADERS).type('html').send(APP_HTML);
   });
 
-  // temporary connectivity probe: does the host reach discord.com?
-  app.get('/diag', async (_req, res) => {
-    const out = { node: process.version, port: process.env.PORT, ready: client.isReady() };
-    try {
-      const started = Date.now();
-      const r = await fetch('https://discord.com/api/v10/gateway', { signal: AbortSignal.timeout(12000) });
-      out.gatewayApi = {
-        status: r.status,
-        ms: Date.now() - started,
-        server: r.headers.get('server'),
-        cfRay: r.headers.get('cf-ray'),
-        retryAfter: r.headers.get('retry-after'),
-        rateLimitGlobal: r.headers.get('x-ratelimit-global'),
-        rateLimitRemaining: r.headers.get('x-ratelimit-remaining'),
-        body: (await r.text()).slice(0, 200),
-      };
-    } catch (err) {
-      out.gatewayApi = { error: `${err.name}: ${err.message}` };
-    }
-    try {
-      const started = Date.now();
-      const r = await fetch('https://discord.com/api/v10/users/@me', {
-        headers: { Authorization: `Bot ${process.env.DISCORD_TOKEN}` },
-        signal: AbortSignal.timeout(12000),
-      });
-      out.authApi = {
-        status: r.status,
-        ms: Date.now() - started,
-        retryAfter: r.headers.get('retry-after'),
-        server: r.headers.get('server'),
-        body: (await r.text()).slice(0, 200),
-      };
-    } catch (err) {
-      out.authApi = { error: `${err.name}: ${err.message}` };
-    }
-    try {
-      const dns = require('node:dns').promises;
-      out.dns = await dns.lookup('discord.com');
-    } catch (err) {
-      out.dns = { error: err.message };
-    }
-    res.json(out);
-  });
-
   app.use((req, res) => {
     if (req.path.startsWith('/api/')) return res.status(404).json({ error: 'Not found' });
     return res.redirect('/');
