@@ -10,8 +10,9 @@ const { loadEvents } = require('./src/handlers/eventHandler');
 const { startHealthServer } = require('./src/web');
 
 const token = (process.env.DISCORD_TOKEN || '').trim();
+const skipLogin = String(process.env.SKIP_LOGIN || '').toLowerCase() === 'true';
 
-if (!token) {
+if (!token && !skipLogin) {
   logger.error('DISCORD_TOKEN is missing. Open the .env file and paste your bot token.');
   logger.info('Get it here: https://discord.com/developers/applications -> your app -> Bot -> Reset Token');
   process.exit(1);
@@ -47,15 +48,19 @@ startHealthServer(client);
 process.on('unhandledRejection', (reason) => logger.error('Unhandled rejection:', reason));
 process.on('uncaughtException', (err) => logger.error('Uncaught exception:', err));
 
-client
-  .login(token)
-  .then(() => logger.info('Gateway connected'))
-  .catch((err) => {
-    logger.error('Login failed:', err.message);
-    if (/invalid token|token/i.test(err.message)) logger.info('Double-check DISCORD_TOKEN in your .env file.');
-    if (/disallowed intents/i.test(err.message)) logger.info('Enable "Server Members" and "Message Content" intents in the Developer Portal.');
-    process.exit(1);
-  });
+if (skipLogin) {
+  logger.warn('SKIP_LOGIN=true – Discord login skipped (HTTP server only)');
+} else {
+  client
+    .login(token)
+    .then(() => logger.info('Gateway connected'))
+    .catch((err) => {
+      logger.error('Login failed:', err.message);
+      if (/invalid token|token/i.test(err.message)) logger.info('Double-check DISCORD_TOKEN in your .env file.');
+      if (/disallowed intents/i.test(err.message)) logger.info('Enable "Server Members" and "Message Content" intents in the Developer Portal.');
+      process.exit(1);
+    });
+}
 
 for (const signal of ['SIGINT', 'SIGTERM']) {
   process.on(signal, () => {
