@@ -70,9 +70,34 @@ function startHealthServer(client) {
     try {
       const started = Date.now();
       const r = await fetch('https://discord.com/api/v10/gateway', { signal: AbortSignal.timeout(12000) });
-      out.gatewayApi = { status: r.status, ms: Date.now() - started };
+      out.gatewayApi = {
+        status: r.status,
+        ms: Date.now() - started,
+        server: r.headers.get('server'),
+        cfRay: r.headers.get('cf-ray'),
+        retryAfter: r.headers.get('retry-after'),
+        rateLimitGlobal: r.headers.get('x-ratelimit-global'),
+        rateLimitRemaining: r.headers.get('x-ratelimit-remaining'),
+        body: (await r.text()).slice(0, 200),
+      };
     } catch (err) {
       out.gatewayApi = { error: `${err.name}: ${err.message}` };
+    }
+    try {
+      const started = Date.now();
+      const r = await fetch('https://discord.com/api/v10/users/@me', {
+        headers: { Authorization: `Bot ${process.env.DISCORD_TOKEN}` },
+        signal: AbortSignal.timeout(12000),
+      });
+      out.authApi = {
+        status: r.status,
+        ms: Date.now() - started,
+        retryAfter: r.headers.get('retry-after'),
+        server: r.headers.get('server'),
+        body: (await r.text()).slice(0, 200),
+      };
+    } catch (err) {
+      out.authApi = { error: `${err.name}: ${err.message}` };
     }
     try {
       const dns = require('node:dns').promises;
