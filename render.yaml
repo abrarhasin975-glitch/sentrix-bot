@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: sentinel-guard
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm install
+    startCommand: node index.js
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      - key: DISCORD_TOKEN
+        sync: false
+      - key: CLIENT_ID
+        sync: false
+      - key: OWNER_IDS
+        sync: false
+      - key: GUILD_ID
+        sync: false
+      - key: DEFAULT_PREFIX
+        value: "!"
+      - key: AUTO_DEPLOY
+        value: "true"
+      - key: DASHBOARD_ENABLED
+        value: "true"
+      - key: DASHBOARD_PASSWORD
+        sync: false

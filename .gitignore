@@ -1,0 +1,10 @@
+node_modules/
+.env
+data/guilds.json
+data/lockdown.json
+data/events.json
+data/dashboard.json
+logs/
+data/*.tmp
+npm-debug.log*
+.DS_Store

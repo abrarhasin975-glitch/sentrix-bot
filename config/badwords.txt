@@ -1,0 +1,27 @@
+# One word per line. Lines starting with # are ignored.
+# This is only a starting list – each server keeps its own editable copy:
+#   !automod word add <word>
+#   !automod word remove <word>
+#   !automod word list
+# Matching is whole-word (case insensitive).
+
+fuck
+fucking
+shit
+bullshit
+bitch
+asshole
+bastard
+dickhead
+cunt
+slut
+whore
+retard
+retarded
+faggot
+nigger
+nigga
+kike
+chink
+tranny
+rape

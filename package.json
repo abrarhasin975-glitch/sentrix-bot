@@ -1,0 +1,30 @@
+{
+  "name": "sentinel-guard",
+  "version": "1.0.0",
+  "description": "All-in-one Discord security bot: anti-raid, anti-nuke, anti-spam, anti-scam, automod, permission monitoring and audit logs.",
+  "main": "index.js",
+  "private": true,
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "start": "node index.js",
+    "dev": "node --watch index.js",
+    "deploy": "node deploy-commands.js",
+    "check": "node tools/selfcheck.js"
+  },
+  "keywords": [
+    "discord",
+    "discord-bot",
+    "antinuke",
+    "antiraid",
+    "security",
+    "moderation"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "discord.js": "^14.16.3",
+    "dotenv": "^16.4.5",
+    "express": "^4.21.2"
+  }
+}
