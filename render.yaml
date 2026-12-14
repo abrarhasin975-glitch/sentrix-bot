@@ -1,13 +1,16 @@
 services:
   - type: web
-    name: sentinel-guard
+    name: sentrix-bot
     runtime: node
     plan: free
-    region: singapore
+    # Discord rate-limits Render's Singapore IPs, so use Frankfurt or Oregon.
+    region: frankfurt
     buildCommand: npm install
     startCommand: node index.js
     healthCheckPath: /health
-    autoDeploy: true
+    # Keep this off: the bot commits data/guilds.json back to the repo whenever
+    # settings change, and auto-deploy would restart it in a loop.
+    autoDeploy: false
     envVars:
       - key: NODE_VERSION
         value: "20"
@@ -26,4 +29,8 @@ services:
       - key: DASHBOARD_ENABLED
         value: "true"
       - key: DASHBOARD_PASSWORD
+        sync: false
+      - key: GITHUB_TOKEN
+        sync: false
+      - key: GITHUB_REPO
         sync: false
