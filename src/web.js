@@ -64,6 +64,25 @@ function startHealthServer(client) {
     res.set(SECURITY_HEADERS).type('html').send(APP_HTML);
   });
 
+  // temporary connectivity probe: does the host reach discord.com?
+  app.get('/diag', async (_req, res) => {
+    const out = { node: process.version, port: process.env.PORT, ready: client.isReady() };
+    try {
+      const started = Date.now();
+      const r = await fetch('https://discord.com/api/v10/gateway', { signal: AbortSignal.timeout(12000) });
+      out.gatewayApi = { status: r.status, ms: Date.now() - started };
+    } catch (err) {
+      out.gatewayApi = { error: `${err.name}: ${err.message}` };
+    }
+    try {
+      const dns = require('node:dns').promises;
+      out.dns = await dns.lookup('discord.com');
+    } catch (err) {
+      out.dns = { error: err.message };
+    }
+    res.json(out);
+  });
+
   app.use((req, res) => {
     if (req.path.startsWith('/api/')) return res.status(404).json({ error: 'Not found' });
     return res.redirect('/');
