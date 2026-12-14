@@ -1,6 +1,6 @@
 {
   "1565225088612311173": {
-    "prefix": "!",
+    "prefix": "/",
     "guard": true,
     "channels": {
       "log": null,
