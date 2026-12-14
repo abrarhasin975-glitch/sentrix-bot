@@ -165,7 +165,8 @@ with the dashboard password.
 **Live dashboard:** <https://sentrix-bot.onrender.com> (Render free, Frankfurt).
 The service runs the bot and the dashboard in one process, so it stays online
 even when the PC is off. `.github/workflows/keepalive.yml` pings `/health`
-every 5 minutes so Render's free tier never spins the service down.
+every 3 minutes so Render's free tier never spins the service down; each run
+queues the next one itself, so it does not depend on GitHub's cron scheduler.
 
 Settings changed in the dashboard are committed back to `data/guilds.json` in
 the repository (`src/remoteStore.js`), so restarts and redeploys keep them.
