@@ -162,13 +162,17 @@ The same process that keeps free hosts alive also serves a full control panel.
 Open your app URL in a browser (locally: <http://localhost:3000>) and log in
 with the dashboard password.
 
-**This PC's permanent public link:** <https://sentrix.tail6993d9.ts.net>
-(Tailscale Funnel → `127.0.0.1:3000`; `& "C:\Program Files\Tailscale\tailscale.exe" funnel --yes --bg 3000`
-re-arms it if it is ever lost). `start-sentrix.ps1` + the Startup-folder
-`SENTRIX Bot.vbs` keep the bot running and restart it after a crash or reboot —
-the link works whenever the PC is on and awake. A backup copy of the source,
-`.env` and these notes lives in `Desktop\SENTRIX-Secure` (ACL limited to the
-Windows user).
+**Live dashboard:** <https://sentrix-bot.onrender.com> (Render free, Frankfurt).
+The service runs the bot and the dashboard in one process, so it stays online
+even when the PC is off. `.github/workflows/keepalive.yml` pings `/health`
+every 5 minutes so Render's free tier never spins the service down.
+
+Settings changed in the dashboard are committed back to `data/guilds.json` in
+the repository (`src/remoteStore.js`), so restarts and redeploys keep them.
+Because of that the Render service runs with **autoDeploy = no** — after
+pushing code, use *Render → Manual Deploy → Deploy latest commit*.
+A backup copy of the source, `.env` and these notes lives in
+`Desktop\SENTRIX-Secure` (ACL limited to the Windows user).
 
 ```env
 DASHBOARD_ENABLED=true
@@ -213,19 +217,22 @@ Discloud only runs the bot process, so its URL is not reachable — use one of t
 | **Oracle Cloud** Always Free VM | `http://<public-ip>` or your own domain | Yes | Free |
 | Custom domain | `https://sentrix.yourdomain.com` | Depends on host | ~$1–10/year |
 
-**Render (easiest free permanent link)**
+**Render (free, no card — what this project uses)**
 
-1. Put the project in a **private GitHub repo** (extract `Bot.zip`, drag the
-   files into GitHub's "upload an existing file" page). **Never upload `.env`** —
-   Render keeps the token as an environment variable.
-2. <https://render.com> → **New → Blueprint** → pick the repo (it reads
-   `render.yaml`) → fill `DISCORD_TOKEN`, `CLIENT_ID`, `OWNER_IDS`, `GUILD_ID`,
-   `DASHBOARD_PASSWORD`.
-3. Deploy → your permanent URL is shown at the top (`*.onrender.com`).
-4. Free instances sleep after ~15 min without traffic, so create a free
-   <https://uptimerobot.com> monitor: type **HTTP(s)**, URL
-   `https://your-app.onrender.com/health`, interval **5 minutes**. That keeps
-   it awake 24/7 and keeps the dashboard instant.
+1. Push the project to a GitHub repo (public is fine: `.env` is gitignored and
+   secrets only live in Render's environment variables).
+2. Render → **New → Web Service** → pick the repo → plan **Free**, region
+   **Frankfurt**, build `npm install`, start `node index.js`, health check
+   `/health`.
+3. Add `DISCORD_TOKEN`, `CLIENT_ID`, `OWNER_IDS`, `GUILD_ID`,
+   `DASHBOARD_PASSWORD`, `NODE_VERSION=20`.
+4. Free instances sleep after ~15 min without traffic. Copy
+   `.github/workflows/keepalive.yml` (or enable the Actions workflow already in
+   the repo) — it pings `/health` every 5 minutes and keeps the bot awake 24/7
+   without any extra account.
+
+> Pick **Frankfurt** or **Oregon**: Discord rate-limits/blocks Render's
+> Singapore IPs, and the bot then fails to log in.
 
 **Custom name (e.g. `sentrix.yourdomain.com`)**
 
