@@ -86,7 +86,9 @@
     },
     "whitelist": {
       "users": [],
-      "roles": []
+      "roles": [
+        "1555870227810754601"
+      ]
     },
     "antiRaid": {
       "enabled": true,
