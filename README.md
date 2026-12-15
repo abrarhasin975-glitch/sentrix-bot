@@ -90,6 +90,16 @@ https://discord.com/api/oauth2/authorize?client_id=YOUR_CLIENT_ID&permissions=8&
 > delete roles, read the audit log and revert permission changes. You can use
 > a custom permission set instead, but then some modules will be limited.
 
+> **Invite fails / bot never joins?** The application must allow the `bot`
+> scope. In the Developer Portal open **OAuth2 → Install Link** and tick
+> **both** `bot` and `applications.commands`, keep **Public Bot** on, and make
+> sure the account inviting has *Manage Server* in the target server. Without
+> the `bot` scope Discord silently refuses the install.
+>
+> Slash commands are registered **globally** as well as per server, so a new
+> server gets `/security` and friends even if it joined while the bot was
+> restarting.
+
 Then drag the bot's role **above** the roles you want it to moderate
 (Server Settings → Roles).
 
