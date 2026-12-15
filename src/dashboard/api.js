@@ -103,10 +103,17 @@ async function resolveWhitelist(client, guild, settings) {
 }
 
 /** Members of the guild, for the whitelist picker (id + display name). */
+const MEMBER_FETCH_AT = new Map();
 async function memberList(guild) {
   // The cache can still be empty right after a cold start on a free host.
-  if (!guild.members.cache.size) {
-    await guild.members.fetch({ limit: 200 }).catch(() => null);
+  const expected = guild.memberCount || 0;
+  const last = MEMBER_FETCH_AT.get(guild.id) || 0;
+  if (guild.members.cache.size < expected && Date.now() - last > 5 * 60_000) {
+    MEMBER_FETCH_AT.set(guild.id, Date.now());
+    await guild.members.fetch().catch(async (err) => {
+      logger.warn(`Dashboard: could not fetch members of ${guild.name}: ${err.message}`);
+      await guild.members.fetch({ limit: 200 }).catch(() => null);
+    });
   }
   return [...guild.members.cache.values()]
     .filter((member) => !member.user.bot)
