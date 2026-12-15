@@ -237,5 +237,84 @@
         "rape"
       ]
     }
+  },
+  "1574652205259034746": {
+    "prefix": "!",
+    "guard": true,
+    "channels": {
+      "log": null,
+      "alert": null
+    },
+    "whitelist": {
+      "users": [],
+      "roles": []
+    },
+    "antiRaid": {
+      "enabled": true,
+      "joinThreshold": 8,
+      "joinWindow": 15,
+      "action": "kick",
+      "raidCooldown": 120,
+      "kickYoungAccounts": false,
+      "minAccountAgeDays": 7,
+      "lockdownOnRaid": true,
+      "alertOnJoin": false
+    },
+    "antiNuke": {
+      "enabled": true,
+      "threshold": 5,
+      "window": 15,
+      "action": "ban",
+      "punishBots": true,
+      "alertOnEveryAction": false,
+      "protectPermissions": true,
+      "punishPermissionAbuse": false,
+      "roleGuard": true
+    },
+    "antiSpam": {
+      "enabled": true,
+      "maxMessages": 6,
+      "window": 5,
+      "duplicateLimit": 3,
+      "maxMentions": 6,
+      "maxEmojis": 15,
+      "action": "timeout",
+      "timeoutMinutes": 10,
+      "antiInvite": true,
+      "antiCaps": true
+    },
+    "antiScam": {
+      "enabled": true,
+      "action": "timeout",
+      "deleteMessage": true,
+      "scanLinks": true
+    },
+    "automod": {
+      "enabled": true,
+      "action": "delete",
+      "timeoutMinutes": 5,
+      "words": [
+        "fuck",
+        "fucking",
+        "shit",
+        "bullshit",
+        "bitch",
+        "asshole",
+        "bastard",
+        "dickhead",
+        "cunt",
+        "slut",
+        "whore",
+        "retard",
+        "retarded",
+        "faggot",
+        "nigger",
+        "nigga",
+        "kike",
+        "chink",
+        "tranny",
+        "rape"
+      ]
+    }
   }
 }
