@@ -124,6 +124,9 @@ async function handle(entry, guild, settings, client) {
   if (!settings.antiNuke || !settings.antiNuke.roleGuard) return false;
   if (!entry.executorId) return false;
   if (entry.executorId === client.user.id) return false;
+  // Onboarding / self-assigned roles show up as "member changed their own
+  // roles" — that is not somebody handing out power, so leave it alone.
+  if (entry.action === AuditLogEvent.MemberRoleUpdate && entry.executorId === entry.targetId) return false;
 
   const executor = await resolveMember(guild, entry.executorId);
   if (isWhitelisted(guild, settings, executor || entry.executorId)) return false;
