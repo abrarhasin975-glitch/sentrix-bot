@@ -91,6 +91,9 @@ async function respond(guild, settings, { executorId, description, revert, targe
 async function onRoleCreate(role) {
   const settings = activeSettings(role.guild);
   if (!settings) return;
+  // The strict role guard (src/security/roleGuard.js) already kicks whoever
+  // touched the role, so do not double-handle the same action here.
+  if (settings.antiNuke.roleGuard) return;
   const dangerous = dangerousIn(role.permissions);
   if (!dangerous.length) return;
 
@@ -112,6 +115,7 @@ async function onRoleCreate(role) {
 async function onRoleUpdate(oldRole, newRole) {
   const settings = activeSettings(newRole.guild);
   if (!settings) return;
+  if (settings.antiNuke.roleGuard) return; // handled by the strict role guard
 
   const added = newRole.permissions.bitfield & ~oldRole.permissions.bitfield;
   const addedDangerous = DANGEROUS.filter(([bit]) => (added & bit) === bit).map(([, name]) => name);

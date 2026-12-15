@@ -6,6 +6,7 @@ const { punish, resolveMember } = require('./actions');
 const { securityAlert, auditLog } = require('./alerts');
 const { isWhitelisted } = require('../utils/permissions');
 const { bump, reset } = require('./buckets');
+const roleGuard = require('./roleGuard');
 
 const ACTION_NAMES = {};
 for (const [key, value] of Object.entries(AuditLogEvent)) {
@@ -101,6 +102,12 @@ async function handleEntry(entry, guild, client) {
 
   // our own actions are written to the audit log, but never counted as a threat
   if (entry.executorId === client.user.id) return;
+
+  // Strict role guard: non-whitelisted members may not touch roles at all.
+  // Runs even when the anti-nuke point counter is switched off, because the
+  // whitelist rule is an access rule, not a rate limit.
+  // Handled entries return true so the point counter does not punish twice.
+  if (await roleGuard.handle(entry, guild, settings, client)) return;
 
   if (!settings.antiNuke.enabled) return;
 

@@ -23,7 +23,7 @@ function isWhitelisted(guild, settings, memberOrId) {
 
   if (!member) return false;
   if (member.id === guild.ownerId) return true;
-  if (guild.client.user && member.id === guild.client.user.id) return true;
+  if (guild.client?.user && member.id === guild.client.user.id) return true;
   if (isDeveloper(member.id)) return true;
 
   const wl = (settings && settings.whitelist) || { users: [], roles: [] };
@@ -35,11 +35,12 @@ function isWhitelisted(guild, settings, memberOrId) {
   return false;
 }
 
-/** Can this member run administrative commands? */
-function isStaff(member) {
+/** Can this member run administrative commands? Whitelisted members always can. */
+function isStaff(member, settings) {
   if (!member) return false;
   if (isDeveloper(member.id)) return true;
   if (member.id === member.guild.ownerId) return true;
+  if (settings && member.guild && isWhitelisted(member.guild, settings, member)) return true;
   return member.permissions.has(PermissionFlagsBits.ManageGuild) || member.permissions.has(PermissionFlagsBits.Administrator);
 }
 

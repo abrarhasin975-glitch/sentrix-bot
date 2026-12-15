@@ -131,7 +131,7 @@ module.exports = {
     }
 
     if (isWhitelisted(message.guild, settings, message.member)) return;
-    if (isStaff(message.member)) return; // trusted people are not rate limited
+    if (isStaff(message.member, settings)) return; // trusted people are not rate limited
 
     // ── spam heuristics ────────────────────────────────────────────────
     const spam = antiSpam.evaluate(message, settings);

@@ -141,8 +141,10 @@ To push them manually: `npm run deploy`.
 /security                     # check every module + your bot's permissions
 /config log channel:#mod-logs         # detailed audit log
 /config alert channel:#security-alerts # real-time threat alerts
-/whitelist add user:@YourAdmin        # trusted people are never auto-punished
+/whitelist add user:@YourAdmin        # trusted people can do everything
 /whitelist add role:@StaffRole        # roles work too
+/whitelist add ids:111111111111111111,222222222222222222   # many at once
+/whitelist list               # shows IDs + Discord tags
 /antinuke status              # tune thresholds
 /antiraid status
 
@@ -153,6 +155,11 @@ To push them manually: `npm run deploy`.
 > ⚠️ **Whitelist your staff before you tune anything.** The anti-nuke module
 > bans whoever crosses the destructive-action threshold, and it cannot know
 > that a deletion was legitimate unless that person is whitelisted.
+>
+> **Strict role guard:** whitelisted members (plus the server owner and the bot
+> developer) can create, edit, move, assign and delete roles freely. Anybody
+> else who touches a role is **kicked immediately** and the change is rolled
+> back where Discord allows it. Toggle: dashboard → Anti-Nuke → *Role changes*.
 
 ---
 
@@ -190,7 +197,7 @@ console on first start (`Dashboard password: …`), then remembers it in
 | --- | --- |
 | **Overview** | Members, threats/punishments in the last 24h, active modules, log + alert channels, master guard, prefix, lockdown button, bot permission health, invite link |
 | **Protection modules** | On/off switch for anti-raid, anti-nuke, anti-spam, anti-scam and automod, plus every threshold, action and toggle those modules have |
-| **Whitelist** | Add/remove trusted users and roles (pick roles from a dropdown) |
+| **Whitelist** | Add many trusted users at once (comma/space separated IDs, with a member picker) and trusted roles. Each entry shows the Discord username, avatar, and a badge if the user left the server |
 | **Activity** | Live feed of alerts, punishments and dashboard changes, filterable and auto-refreshing every 25 s |
 
 Moderation commands (`/ban`, `/clear`, …) stay in Discord — the dashboard covers

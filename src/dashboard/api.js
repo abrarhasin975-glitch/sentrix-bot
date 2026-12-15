@@ -79,12 +79,22 @@ function guildSummary(client, guild) {
   };
 }
 
-function resolveWhitelist(client, guild, settings) {
-  const users = settings.whitelist.users.map((id) => {
-    const member = guild.members.cache.get(id);
-    const user = member?.user || client.users.cache.get(id);
-    return { id, name: user ? user.tag : null };
-  });
+async function resolveWhitelist(client, guild, settings) {
+  const users = await Promise.all(
+    settings.whitelist.users.map(async (id) => {
+      const member = guild.members.cache.get(id);
+      let user = member?.user || client.users.cache.get(id);
+      if (!user) user = await client.users.fetch(id).catch(() => null);
+      return {
+        id,
+        name: user ? user.tag || user.username : null,
+        username: user ? user.username : null,
+        avatar: user ? user.displayAvatarURL({ size: 64, extension: 'png' }) : null,
+        bot: Boolean(user?.bot),
+        present: Boolean(member),
+      };
+    })
+  );
   const roles = settings.whitelist.roles.map((id) => {
     const role = guild.roles.cache.get(id);
     return { id, name: role ? role.name : null, color: role ? role.hexColor : null };
@@ -92,7 +102,20 @@ function resolveWhitelist(client, guild, settings) {
   return { users, roles };
 }
 
-function guildDetail(client, guild) {
+/** Members of the guild, for the whitelist picker (id + display name). */
+function memberList(guild) {
+  return [...guild.members.cache.values()]
+    .filter((member) => !member.user.bot)
+    .sort((a, b) => a.user.username.localeCompare(b.user.username))
+    .slice(0, 500)
+    .map((member) => ({
+      id: member.id,
+      name: member.user.tag || member.user.username,
+      username: member.user.username,
+    }));
+}
+
+async function guildDetail(client, guild) {
   const settings = store.get(guild.id);
   const me = guild.members.me;
   const channels = [...guild.channels.cache.values()]
@@ -125,8 +148,9 @@ function guildDetail(client, guild) {
     moduleMeta: MODULE_META,
     channels,
     roles,
+    members: memberList(guild),
     words: settings.automod.words.slice(0, 500),
-    whitelist: resolveWhitelist(client, guild, settings),
+    whitelist: await resolveWhitelist(client, guild, settings),
   };
 }
 
@@ -203,16 +227,16 @@ function createRouter(client) {
   // ── one guild ────────────────────────────────────────────────────────
   router.get(
     '/guilds/:id',
-    wrap(client, (req, res) => {
+    wrap(client, async (req, res) => {
       const guild = findGuild(req, res);
       if (!guild) return;
-      res.json(guildDetail(client, guild));
+      res.json(await guildDetail(client, guild));
     })
   );
 
   router.post(
     '/guilds/:id/module',
-    wrap(client, (req, res) => {
+    wrap(client, async (req, res) => {
       const guild = findGuild(req, res);
       if (!guild) return;
       const { module: key, enabled } = req.body || {};
@@ -226,13 +250,13 @@ function createRouter(client) {
 
       const label = MODULE_META[key].label;
       logDashboardAction(client, guild, `${label} ${value ? 'enabled' : 'disabled'}`, `Changed from the web dashboard by ${client.user?.tag || 'dashboard'}`);
-      return res.json({ ok: true, detail: guildDetail(client, guild) });
+      return res.json({ ok: true, detail: await guildDetail(client, guild) });
     })
   );
 
   router.post(
     '/guilds/:id/settings',
-    wrap(client, (req, res) => {
+    wrap(client, async (req, res) => {
       const guild = findGuild(req, res);
       if (!guild) return;
       const { module: key, values } = req.body || {};
@@ -275,13 +299,13 @@ function createRouter(client) {
         `${MODULE_META[key].label} settings updated`,
         Object.entries(updates).map(([k, v]) => `${k}=${v}`).join(', ')
       );
-      return res.json({ ok: true, detail: guildDetail(client, guild) });
+      return res.json({ ok: true, detail: await guildDetail(client, guild) });
     })
   );
 
   router.post(
     '/guilds/:id/channels',
-    wrap(client, (req, res) => {
+    wrap(client, async (req, res) => {
       const guild = findGuild(req, res);
       if (!guild) return;
       const settings = store.get(guild.id);
@@ -312,13 +336,13 @@ function createRouter(client) {
           next.alert ? `#${guild.channels.cache.get(next.alert)?.name || next.alert}` : 'off'
         }`
       );
-      return res.json({ ok: true, detail: guildDetail(client, guild) });
+      return res.json({ ok: true, detail: await guildDetail(client, guild) });
     })
   );
 
   router.post(
     '/guilds/:id/prefix',
-    wrap(client, (req, res) => {
+    wrap(client, async (req, res) => {
       const guild = findGuild(req, res);
       if (!guild) return;
       const prefix = String(req.body?.prefix ?? '').trim();
@@ -329,7 +353,7 @@ function createRouter(client) {
       settings.prefix = prefix;
       store.save(guild.id);
       logDashboardAction(client, guild, 'Prefix updated', `New prefix: ${prefix}`);
-      return res.json({ ok: true, detail: guildDetail(client, guild) });
+      return res.json({ ok: true, detail: await guildDetail(client, guild) });
     })
   );
 
@@ -339,52 +363,97 @@ function createRouter(client) {
     wrap(client, async (req, res) => {
       const guild = findGuild(req, res);
       if (!guild) return;
-      const { action, type, id } = req.body || {};
+      const { action, type } = req.body || {};
       if (!['add', 'remove'].includes(action)) return res.status(400).json({ error: 'Action must be add or remove' });
       if (!['user', 'role'].includes(type)) return res.status(400).json({ error: 'Type must be user or role' });
 
-      const targetId = String(id || '').replace(/[<@&!>]/g, '').trim();
-      if (!SNOWFLAKE.test(targetId)) return res.status(400).json({ error: 'Paste a valid Discord user/role ID or mention.' });
+      // Accept one id, a mention, or a whole list ("123 456", "123,456", newlines).
+      const raw = Array.isArray(req.body?.ids) ? req.body.ids.join(' ') : String(req.body?.id ?? '');
+      const targets = [
+        ...new Set(
+          raw
+            .split(/[\s,;]+/)
+            .map((token) => token.replace(/[<@&!>]/g, '').trim())
+            .filter(Boolean)
+        ),
+      ];
+      if (!targets.length) return res.status(400).json({ error: 'Paste at least one Discord user/role ID or mention.' });
+      if (targets.length > 50) return res.status(400).json({ error: 'Add at most 50 entries at a time.' });
+
+      const invalid = targets.filter((id) => !SNOWFLAKE.test(id));
+      if (invalid.length) {
+        return res.status(400).json({ error: `Not a valid Discord ID: ${invalid.slice(0, 5).join(', ')}` });
+      }
 
       const settings = store.get(guild.id);
       const listKey = type === 'user' ? 'users' : 'roles';
       const list = settings.whitelist[listKey];
-      let label = targetId;
+      const done = [];
+      const skipped = [];
 
-      if (type === 'user') {
-        const member = guild.members.cache.get(targetId) || (await guild.members.fetch(targetId).catch(() => null));
-        const user = member?.user || (await client.users.fetch(targetId).catch(() => null));
-        if (!user) return res.status(404).json({ error: 'No Discord user found with that ID.' });
-        label = user.tag;
-      } else {
-        const role = guild.roles.cache.get(targetId) || (await guild.roles.fetch(targetId).catch(() => null));
-        if (!role) return res.status(404).json({ error: 'No role found in this server with that ID.' });
-        label = role.name;
+      for (const targetId of targets) {
+        let label = targetId;
+
+        if (type === 'user') {
+          const member = guild.members.cache.get(targetId) || (await guild.members.fetch(targetId).catch(() => null));
+          const user = member?.user || (await client.users.fetch(targetId).catch(() => null));
+          if (!user) {
+            skipped.push(`${targetId} (no such Discord user)`);
+            continue;
+          }
+          label = user.tag || user.username;
+        } else {
+          const role = guild.roles.cache.get(targetId) || (await guild.roles.fetch(targetId).catch(() => null));
+          if (!role) {
+            skipped.push(`${targetId} (no such role)`);
+            continue;
+          }
+          if (role.id === guild.id) {
+            skipped.push('@everyone');
+            continue;
+          }
+          label = role.name;
+        }
+
+        if (action === 'add') {
+          if (list.includes(targetId)) {
+            skipped.push(`${label} (already trusted)`);
+            continue;
+          }
+          list.push(targetId);
+          done.push(label);
+        } else {
+          const index = list.indexOf(targetId);
+          if (index === -1) {
+            skipped.push(`${label} (not on the whitelist)`);
+            continue;
+          }
+          list.splice(index, 1);
+          done.push(label);
+        }
       }
 
-      if (action === 'add') {
-        if (!list.includes(targetId)) list.push(targetId);
-      } else {
-        const index = list.indexOf(targetId);
-        if (index === -1) return res.status(404).json({ error: `${label} is not on the whitelist.` });
-        list.splice(index, 1);
+      if (!done.length) {
+        return res.status(409).json({ error: skipped.join(', ') || 'Nothing changed.' });
       }
+
       store.save(guild.id);
 
+      const noun = type === 'user' ? 'User' : 'Role';
       logDashboardAction(
         client,
         guild,
-        action === 'add' ? `${type === 'user' ? 'User' : 'Role'} trusted` : `${type === 'user' ? 'User' : 'Role'} untrusted`,
-        label
+        action === 'add' ? `${noun}(s) trusted` : `${noun}(s) untrusted`,
+        `${done.join(', ')}${skipped.length ? ` — skipped: ${skipped.join(', ')}` : ''}`
       );
-      return res.json({ ok: true, detail: guildDetail(client, guild) });
+      return res.json({ ok: true, done, skipped, detail: await guildDetail(client, guild) });
     })
   );
 
   // ── word filter ──────────────────────────────────────────────────────
   router.post(
     '/guilds/:id/words',
-    wrap(client, (req, res) => {
+    wrap(client, async (req, res) => {
       const guild = findGuild(req, res);
       if (!guild) return;
       const settings = store.get(guild.id);
@@ -415,7 +484,7 @@ function createRouter(client) {
 
       store.save(guild.id);
       logDashboardAction(client, guild, 'Word filter updated', `${settings.automod.words.length} word(s) in the filter`);
-      return res.json({ ok: true, detail: guildDetail(client, guild) });
+      return res.json({ ok: true, detail: await guildDetail(client, guild) });
     })
   );
 
@@ -430,11 +499,11 @@ function createRouter(client) {
 
       if (action === 'on') {
         const result = await lockdown(guild, `Manual lockdown from ${actor}`);
-        return res.json({ ok: true, already: Boolean(result.already), channels: result.channels, detail: guildDetail(client, guild) });
+        return res.json({ ok: true, already: Boolean(result.already), channels: result.channels, detail: await guildDetail(client, guild) });
       }
       if (action === 'off') {
         const result = await unlock(guild, `Lockdown lifted from ${actor}`);
-        return res.json({ ok: true, wasLocked: Boolean(result.wasLocked), channels: result.channels, detail: guildDetail(client, guild) });
+        return res.json({ ok: true, wasLocked: Boolean(result.wasLocked), channels: result.channels, detail: await guildDetail(client, guild) });
       }
       return res.status(400).json({ error: 'Use action "on" or "off".' });
     })
@@ -443,7 +512,7 @@ function createRouter(client) {
   // ── activity feed ────────────────────────────────────────────────────
   router.get(
     '/events',
-    wrap(client, (req, res) => {
+    wrap(client, async (req, res) => {
       const guildId = SNOWFLAKE.test(String(req.query.guild || '')) ? String(req.query.guild) : null;
       const limit = Math.min(Math.max(Number(req.query.limit) || 100, 1), 300);
       const type = ['alert', 'punishment', 'log', 'system'].includes(req.query.type) ? req.query.type : null;

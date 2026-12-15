@@ -124,6 +124,13 @@
   .wl .nm span{font-size:11px;color:var(--muted)}
   .x{background:transparent;border:1px solid var(--border);color:#ff9a9a;border-radius:7px;padding:4px 9px;cursor:pointer;font-size:12px}
   .x:hover{background:#301617;border-color:#6b2f31}
+  .wl .av{width:30px;height:30px;border-radius:50%;object-fit:cover;flex:none;background:#232833}
+  .wl .av.ph{display:grid;place-items:center;font-size:11px;font-weight:700;color:#9aa1ad;letter-spacing:.04em}
+  .wl code{font-family:ui-monospace,Consolas,monospace;font-size:11px;color:#c7ccd6;background:#1b1f28;border:1px solid #2b303b;border-radius:5px;padding:1px 5px}
+  .wl .pill{display:inline-block;font-size:10px;letter-spacing:.05em;text-transform:uppercase;padding:1px 6px;border-radius:5px;background:#232833;color:#9aa1ad;margin-left:6px}
+  .wl .pill.warn{background:#3a2a12;color:#f0c674}
+  .wl .pill.bot{background:#1f2b3a;color:#8ab4f8}
+  .counter{float:right;font-size:11px;color:var(--muted);text-transform:none;letter-spacing:0}
 
   /* ── activity ────────────────────────────────────────── */
   .filters{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:14px}
@@ -455,15 +462,30 @@ function wordEditor(words) {
 }
 
 function whitelistPanel() {
-  const { whitelist, roles } = ui.detail;
+  const { whitelist, roles, members } = ui.detail;
+
+  const avatar = (user) => {
+    const initials = esc(String(user.name || user.id).replace(/[^a-zA-Z0-9]/g, '').slice(0, 2).toUpperCase() || '?');
+    if (user.avatar) {
+      return '<img class="av" src="' + esc(user.avatar) + '" alt="" onerror="this.style.visibility=\'hidden\'">';
+    }
+    return '<span class="av ph">' + initials + '</span>';
+  };
 
   const users = whitelist.users.length
     ? whitelist.users
-        .map(
-          (user) =>
-            '<div class="wl"><span class="nm"><b>' + esc(user.name || user.id) + '</b><span>' + user.id + '</span></span>' +
-            '<button class="x" data-action="wl-remove" data-type="user" data-id="' + user.id + '">Remove</button></div>'
-        )
+        .map((user) => {
+          const pills =
+            (user.present ? '' : '<span class="pill warn">left the server</span>') +
+            (user.bot ? '<span class="pill bot">bot</span>' : '');
+          return (
+            '<div class="wl">' +
+            avatar(user) +
+            '<span class="nm"><b>' + esc(user.name || 'Unknown user') + '</b>' +
+            '<span>ID: <code>' + esc(user.id) + '</code>' + pills + '</span></span>' +
+            '<button class="x" data-action="wl-remove" data-type="user" data-id="' + esc(user.id) + '">Remove</button></div>'
+          );
+        })
         .join('')
     : '<div class="empty" style="padding:22px">No trusted users yet.</div>';
 
@@ -471,26 +493,34 @@ function whitelistPanel() {
     ? whitelist.roles
         .map(
           (role) =>
-            '<div class="wl"><span class="nm"><b>' + esc(role.name || role.id) + '</b><span>' + role.id + '</span></span>' +
-            '<button class="x" data-action="wl-remove" data-type="role" data-id="' + role.id + '">Remove</button></div>'
+            '<div class="wl"><span class="av ph" style="background:' + esc(role.color || '#232833') + '33;color:' + esc(role.color || '#9aa1ad') + '">@</span>' +
+            '<span class="nm"><b>' + esc(role.name || 'Deleted role') + '</b><span>ID: <code>' + esc(role.id) + '</code></span></span>' +
+            '<button class="x" data-action="wl-remove" data-type="role" data-id="' + esc(role.id) + '">Remove</button></div>'
         )
         .join('')
     : '<div class="empty" style="padding:22px">No trusted roles yet.</div>';
 
+  const suggestions = (members || [])
+    .map((member) => '<option value="' + esc(member.id) + '">' + esc(member.name) + '</option>')
+    .join('');
+
   return (
     '<div class="grid2">' +
       '<div class="card">' +
-        '<h3>👤 Trusted users</h3>' +
-        '<p class="hint">Whitelisted users are never auto-punished, even if they trip a rule.</p>' +
+        '<h3>👤 Trusted users <span class="counter">' + whitelist.users.length + ' trusted</span></h3>' +
+        '<p class="hint">A trusted user can do <b>everything</b> in this server — create, edit, move or delete roles, mass delete channels — without ever being auto-punished or kicked. Everybody else is kicked the moment they touch a role.</p>' +
         users +
         '<div class="row" style="margin-top:14px">' +
-          '<label class="field" style="margin:0"><span>User ID or mention</span><input id="wlUserInput" placeholder="1522697289997750333"></label>' +
-          '<div class="actions" style="align-items:end;margin:0"><button class="btn" data-action="wl-add-user">Trust user</button></div>' +
+          '<label class="field" style="margin:0"><span>User ID(s) — comma, space or new line</span>' +
+            '<input id="wlUserInput" list="wlMembers" placeholder="1522697289997750333, 987654321098765432">' +
+            '<datalist id="wlMembers">' + suggestions + '</datalist>' +
+          '</label>' +
+          '<div class="actions" style="align-items:end;margin:0"><button class="btn" data-action="wl-add-user">Trust user(s)</button></div>' +
         '</div>' +
       '</div>' +
       '<div class="card">' +
-        '<h3>🎭 Trusted roles</h3>' +
-        '<p class="hint">Every member with one of these roles is exempt from automatic punishments.</p>' +
+        '<h3>🎭 Trusted roles <span class="counter">' + whitelist.roles.length + ' trusted</span></h3>' +
+        '<p class="hint">Every member with one of these roles is exempt from automatic punishments and can change roles freely.</p>' +
         roleList +
         '<label class="field" style="margin-top:14px"><span>Pick a role</span><select id="wlRoleSelect">' +
           '<option value="">— choose a role —</option>' +
@@ -626,11 +656,13 @@ document.addEventListener('click', async (event) => {
       return;
     }
     if (action === 'wl-add-user') {
-      const id = $('#wlUserInput').value.trim();
-      if (!id) return toast('Paste a user ID first', 'error');
-      const result = await api('/guilds/' + ui.guildId + '/whitelist', { method: 'POST', body: JSON.stringify({ action: 'add', type: 'user', id }) });
+      const raw = $('#wlUserInput').value.trim();
+      if (!raw) return toast('Paste at least one user ID first', 'error');
+      const result = await api('/guilds/' + ui.guildId + '/whitelist', { method: 'POST', body: JSON.stringify({ action: 'add', type: 'user', id: raw }) });
       ui.detail = result.detail;
-      toast('User trusted');
+      const added = (result.done || []).length;
+      const skipped = (result.skipped || []).length;
+      toast(added + ' user(s) trusted' + (skipped ? ' · ' + skipped + ' skipped' : ''));
       await refreshAll(true);
       return;
     }

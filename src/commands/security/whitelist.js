@@ -6,18 +6,19 @@ const { resolveMember, resolveRole } = require('../../utils/parse');
 module.exports = {
   name: 'whitelist',
   aliases: ['wl', 'trust'],
-  description: 'Trust users or roles so the protection modules never punish them',
+  description: 'Trust users or roles – they can do anything and are never auto-punished',
   category: 'security',
   adminOnly: true,
-  usage: 'whitelist <add|remove|list> [@user|@role|ID]',
+  usage: 'whitelist <add|remove|list> [@user|@role|ID ...]',
   slash: [
     {
       type: 'subcommand',
       name: 'add',
-      description: 'Trust a user or role (never auto-punished)',
+      description: 'Trust a user or role (full immunity + may change roles)',
       options: [
         { name: 'user', type: 'user', description: 'User to trust', required: false },
         { name: 'role', type: 'role', description: 'Role to trust', required: false },
+        { name: 'ids', type: 'string', description: 'More user IDs, separated by commas', required: false },
       ],
     },
     {
@@ -27,6 +28,7 @@ module.exports = {
       options: [
         { name: 'user', type: 'user', description: 'User to remove', required: false },
         { name: 'role', type: 'role', description: 'Role to remove', required: false },
+        { name: 'ids', type: 'string', description: 'More user IDs, separated by commas', required: false },
       ],
     },
     { type: 'subcommand', name: 'list', description: 'Show every trusted user and role' },
@@ -37,8 +39,23 @@ module.exports = {
     const whitelist = ctx.settings.whitelist;
 
     if (['list', 'show', 'view'].includes(action)) {
-      const users = whitelist.users.length ? whitelist.users.map((id) => `<@${id}>`).join(', ') : '*none*';
-      const roles = whitelist.roles.length ? whitelist.roles.map((id) => `<@&${id}>`).join(', ') : '*none*';
+      const users = whitelist.users.length
+        ? whitelist.users
+            .map((id) => {
+              const member = ctx.guild.members.cache.get(id);
+              return `${member ? `**${member.user.tag}** — ` : ''}\`${id}\` · <@${id}>`;
+            })
+            .join('\n')
+        : '*none*';
+      const roles = whitelist.roles.length
+        ? whitelist.roles
+            .map((id) => {
+              const role = ctx.guild.roles.cache.get(id);
+              return `${role ? `**@${role.name}** — ` : ''}\`${id}\``;
+            })
+            .join('\n')
+        : '*none*';
+
       return ctx.reply({
         embeds: [
           info(
@@ -48,7 +65,9 @@ module.exports = {
               '',
               `**Trusted roles (${whitelist.roles.length})**\n${roles}`,
               '',
-              '> Whitelisted members are never auto-punished.\n> The server owner and the bot developer are always exempt.',
+              '> Trusted members can do **anything** — create, edit, move or delete roles, delete channels — and are never auto-punished.',
+              '> Anybody else who creates or changes a role is **kicked immediately**.',
+              '> The server owner and the bot developer are always exempt.',
             ].join('\n')
           ),
         ],
@@ -56,45 +75,77 @@ module.exports = {
     }
 
     if (!['add', 'remove', 'delete', 'del'].includes(action)) {
-      return ctx.reply({ embeds: [error('Unknown option', 'Use `whitelist add|remove|list [user|role]`')] });
+      return ctx.reply({ embeds: [error('Unknown option', 'Use `whitelist add|remove|list [user|role|ID]`')] });
     }
 
-    const input = rest.join(' ').trim();
-    if (!input) {
-      return ctx.reply({ embeds: [error('Target required', `Usage: \`whitelist ${action} @user\` or \`whitelist ${action} @role\``)] });
+    const tokens = rest
+      .join(' ')
+      .split(/[\s,]+/)
+      .map((token) => token.trim())
+      .filter(Boolean);
+
+    if (!tokens.length) {
+      return ctx.reply({
+        embeds: [error('Target required', `Usage: \`whitelist ${action} @user\` or \`whitelist ${action} @role\`\nMultiple targets: \`whitelist ${action} 111111111111111111 222222222222222222\``)],
+      });
     }
 
-    let role = null;
-    let member = null;
+    const added = [];
+    const skipped = [];
 
-    if (input.startsWith('<@&')) role = await resolveRole(ctx.guild, input);
-    if (!role) {
-      member = await resolveMember(ctx.guild, input);
-      if (!member) role = await resolveRole(ctx.guild, input);
+    for (const token of tokens) {
+      let role = null;
+      let member = null;
+
+      if (token.startsWith('<@&')) role = await resolveRole(ctx.guild, token);
+      if (!role) {
+        member = await resolveMember(ctx.guild, token);
+        if (!member) role = await resolveRole(ctx.guild, token);
+      }
+
+      if (!member && !role) {
+        skipped.push(`\`${token}\` — not found`);
+        continue;
+      }
+      if (role && role.id === ctx.guild.id) {
+        skipped.push('`@everyone` — not allowed');
+        continue;
+      }
+
+      const id = member ? member.id : role.id;
+      const list = member ? whitelist.users : whitelist.roles;
+      const label = member ? `**${member.user.tag}** (\`${id}\`)` : `**@${role.name}** (\`${id}\`)`;
+
+      if (action === 'add') {
+        if (list.includes(id)) {
+          skipped.push(`${label} — already trusted`);
+          continue;
+        }
+        list.push(id);
+        added.push(label);
+      } else {
+        const index = list.indexOf(id);
+        if (index === -1) {
+          skipped.push(`${label} — not on the whitelist`);
+          continue;
+        }
+        list.splice(index, 1);
+        added.push(label);
+      }
     }
 
-    if (!member && !role) {
-      return ctx.reply({ embeds: [error('Not found', 'No member or role matched that input. Try mentioning them or pasting their ID.')] });
-    }
-    if (role && role.id === ctx.guild.id) {
-      return ctx.reply({ embeds: [error('Not allowed', '`@everyone` cannot be whitelisted.')] });
+    if (!added.length) {
+      return ctx.reply({ embeds: [info('Nothing changed', skipped.join('\n') || 'No valid target found.')] });
     }
 
-    const id = member ? member.id : role.id;
-    const list = member ? whitelist.users : whitelist.roles;
-    const label = member ? `<@${id}>` : `<@&${id}>`;
-
-    if (action === 'add') {
-      if (list.includes(id)) return ctx.reply({ embeds: [info('Already trusted', `${label} is already whitelisted.`)] });
-      list.push(id);
-      store.save(ctx.guild.id);
-      return ctx.reply({ embeds: [success('Whitelisted', `${label} will never be auto-punished by the protection modules.`)] });
-    }
-
-    const index = list.indexOf(id);
-    if (index === -1) return ctx.reply({ embeds: [info('Not whitelisted', `${label} was not on the whitelist.`)] });
-    list.splice(index, 1);
     store.save(ctx.guild.id);
-    return ctx.reply({ embeds: [success('Removed', `${label} is no longer whitelisted.`)] });
+
+    const lines = [added.join('\n')];
+    if (skipped.length) lines.push('', `**Skipped**\n${skipped.join('\n')}`);
+    if (action === 'add') {
+      lines.push('', '> They can now do anything in this server. Anybody else who touches a role gets kicked.');
+    }
+
+    return ctx.reply({ embeds: [success(action === 'add' ? 'Whitelisted' : 'Removed', lines.join('\n'))] });
   },
 };

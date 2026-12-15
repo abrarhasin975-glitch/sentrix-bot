@@ -70,6 +70,7 @@ module.exports = {
       alertOnEveryAction: false, // log every destructive action, not only blocks
       protectPermissions: true, // monitor Administrator / Manage* grants
       punishPermissionAbuse: false, // also punish the actor for repeated permission abuse
+      roleGuard: true, // kick anyone who is not whitelisted and creates/edits/deletes a role
     },
 
     antiSpam: {

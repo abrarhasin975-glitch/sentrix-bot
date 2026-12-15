@@ -9,14 +9,14 @@ async function executeCommand(client, command, ctx) {
     return;
   }
 
-  if (command.adminOnly && !isStaff(ctx.member)) {
-    await ctx.reply({ embeds: [error('Missing permission', 'You need the **Manage Server** permission to use this command.')] });
+  if (command.adminOnly && !isStaff(ctx.member, ctx.settings)) {
+    await ctx.reply({ embeds: [error('Missing permission', 'You need the **Manage Server** permission (or to be whitelisted) to use this command.')] });
     return;
   }
 
   const cooldownMs = command.cooldown || 1500;
   const key = `${ctx.author.id}:${command.name}`;
-  if (!isStaff(ctx.member)) {
+  if (!isStaff(ctx.member, ctx.settings)) {
     const last = client.cooldowns.get(key) || 0;
     if (Date.now() - last < cooldownMs) {
       await ctx.reply({ embeds: [error('Slow down', 'You are using that command too quickly.')] });

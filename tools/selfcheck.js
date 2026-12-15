@@ -17,6 +17,7 @@ const { scanScam, scanWords } = require('../src/security/contentFilter');
 const antiSpam = require('../src/security/antiSpam');
 const { parseDuration, formatDuration } = require('../src/utils/time');
 
+(async () => {
 let failures = 0;
 function check(label, condition, extra = '') {
   if (condition) {
@@ -156,6 +157,49 @@ antiSpam.clearUser('1', '2');
 verdict = antiSpam.evaluate(fakeMessage('join discord.gg/abcdef'), settings);
 check('invite detected', verdict && verdict.type === 'invite');
 
+// ── whitelist + strict role guard ─────────────────────────────────────
+const { isWhitelisted, isStaff } = require('../src/utils/permissions');
+const roleGuard = require('../src/security/roleGuard');
+const { AuditLogEvent } = require('discord.js');
+
+const wlGuild = {
+  id: '3',
+  name: 'Selfcheck',
+  ownerId: '111111111111111111',
+  client: { user: { id: '222222222222222222', tag: 'SENTRIX#0001' } },
+  members: { cache: new Map(), fetch: async () => null, fetchMe: async () => null, me: null },
+  roles: { cache: new Map(), fetch: async () => null },
+  channels: { cache: new Map(), fetch: async () => null },
+};
+const wlSettings = {
+  antiNuke: { enabled: true, roleGuard: true, punishBots: false },
+  whitelist: { users: ['333333333333333333'], roles: [] },
+};
+
+check('server owner bypasses everything', isWhitelisted(wlGuild, wlSettings, { id: wlGuild.ownerId }));
+check('bot itself bypasses everything', isWhitelisted(wlGuild, wlSettings, { id: wlGuild.client.user.id }));
+check('whitelisted user is exempt', isWhitelisted(wlGuild, wlSettings, { id: '333333333333333333' }));
+check('stranger is not exempt', !isWhitelisted(wlGuild, wlSettings, { id: '444444444444444444' }));
+check(
+  'whitelisted user counts as staff',
+  isStaff({ id: '333333333333333333', guild: wlGuild, permissions: { has: () => false }, roles: null }, wlSettings)
+);
+
+const roleEntry = { action: AuditLogEvent.RoleCreate, executorId: '444444444444444444', targetId: '555555555555555555' };
+const kicked = await roleGuard.handle(roleEntry, wlGuild, wlSettings, wlGuild.client);
+check('stranger role change is punished', kicked === true);
+
+const skipped = await roleGuard.handle(
+  { ...roleEntry, executorId: '333333333333333333' },
+  wlGuild,
+  wlSettings,
+  wlGuild.client
+);
+check('whitelisted role change is allowed', skipped === false);
+
+const disabled = await roleGuard.handle(roleEntry, wlGuild, { ...wlSettings, antiNuke: { ...wlSettings.antiNuke, roleGuard: false } }, wlGuild.client);
+check('role guard respects its toggle', disabled === false);
+
 console.log('\n[4] Utils');
 check('parseDuration 10m', parseDuration('10m') === 600_000);
 check('formatDuration 90061000', formatDuration(90_061_000) === '1d 1h');
@@ -183,3 +227,4 @@ check('deployToGuild() exported', typeof require('../src/deploy').deployToGuild 
 
 console.log(`\n${failures === 0 ? '✅ All checks passed' : `❌ ${failures} check(s) failed`}\n`);
 process.exit(failures === 0 ? 0 : 1);
+})();
