@@ -24,6 +24,10 @@ const KINDS = new Map([
 
 const ROLE_KINDS = new Set(['created', 'edited', 'deleted', 'moved']);
 
+/** One kick per actor per minute – a single role delete produces many audit entries. */
+const RECENT = new Map();
+const DEDUPE_MS = 60_000;
+
 function toBits(value) {
   if (value == null) return null;
   if (typeof value === 'bigint') return value;
@@ -134,12 +138,17 @@ async function handle(entry, guild, settings, client) {
       ? `<@${entry.targetId}>`
       : '—';
 
+  logger.guard(`Role guard: ${actor} ${kind} in ${guild.name}`);
+
+  const last = RECENT.get(entry.executorId) || 0;
+  if (Date.now() - last < DEDUPE_MS) return true;
+  RECENT.set(entry.executorId, Date.now());
+  setTimeout(() => RECENT.delete(entry.executorId), DEDUPE_MS * 2).unref?.();
+
   let rollback = null;
   if (kind === 'created') rollback = await revertCreate(guild, entry.targetId);
   else if (kind === 'edited') rollback = await revertUpdate(guild, entry);
   else if (kind === 'assigned a role to somebody') rollback = await revertMemberRoles(guild, entry);
-
-  logger.guard(`Role guard: ${actor} ${kind} in ${guild.name}`);
 
   await punish(guild, entry.executorId, {
     action: 'kick',
