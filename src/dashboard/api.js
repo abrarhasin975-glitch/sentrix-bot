@@ -103,7 +103,11 @@ async function resolveWhitelist(client, guild, settings) {
 }
 
 /** Members of the guild, for the whitelist picker (id + display name). */
-function memberList(guild) {
+async function memberList(guild) {
+  // The cache can still be empty right after a cold start on a free host.
+  if (!guild.members.cache.size) {
+    await guild.members.fetch({ limit: 200 }).catch(() => null);
+  }
   return [...guild.members.cache.values()]
     .filter((member) => !member.user.bot)
     .sort((a, b) => a.user.username.localeCompare(b.user.username))
@@ -148,7 +152,7 @@ async function guildDetail(client, guild) {
     moduleMeta: MODULE_META,
     channels,
     roles,
-    members: memberList(guild),
+    members: await memberList(guild),
     words: settings.automod.words.slice(0, 500),
     whitelist: await resolveWhitelist(client, guild, settings),
   };
