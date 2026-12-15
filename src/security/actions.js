@@ -123,11 +123,13 @@ async function punish(guild, userId, opts = {}) {
       }
       case 'strip': {
         // remove every role that carries dangerous permissions, keep cosmetic ones
+        const all = Boolean(opts.stripAll);
         const dangerous = member.roles.cache.filter(
           (role) =>
             role.id !== guild.id &&
             !role.managed &&
-            (role.permissions.has(PermissionFlagsBits.Administrator) ||
+            (all ||
+              role.permissions.has(PermissionFlagsBits.Administrator) ||
               role.permissions.has(PermissionFlagsBits.ManageGuild) ||
               role.permissions.has(PermissionFlagsBits.ManageRoles) ||
               role.permissions.has(PermissionFlagsBits.ManageChannels) ||

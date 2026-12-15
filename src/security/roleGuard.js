@@ -153,11 +153,16 @@ async function handle(entry, guild, settings, client) {
   else if (kind === 'edited') rollback = await revertUpdate(guild, entry);
   else if (kind === 'assigned a role to somebody') rollback = await revertMemberRoles(guild, entry);
 
+  const guardAction = settings.antiNuke.roleGuardAction === 'kick' ? 'kick' : 'strip';
+
   await punish(guild, entry.executorId, {
-    action: 'kick',
+    action: guardAction,
+    stripAll: true,
     module: 'Role Guard',
     severity: 'critical',
-    reason: `Role change without whitelist permission — ${kind} ${roleLabel}${rollback ? ` (rollback: ${rollback})` : ''}`,
+    reason: `Role change without whitelist permission — ${kind} ${roleLabel}${rollback ? ` (rollback: ${rollback})` : ''}${
+      guardAction === 'strip' ? ' — all roles removed' : ''
+    }`,
   });
 
   return true;

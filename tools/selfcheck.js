@@ -200,6 +200,13 @@ check('whitelisted role change is allowed', skipped === false);
 const disabled = await roleGuard.handle(roleEntry, wlGuild, { ...wlSettings, antiNuke: { ...wlSettings.antiNuke, roleGuard: false } }, wlGuild.client);
 check('role guard respects its toggle', disabled === false);
 
+// the audit-log event must be registered under the name discord.js really emits
+const registered = [];
+loadEvents({ on: (name) => registered.push(name), once: (name) => registered.push(name) });
+check('audit log event registered (guildAuditLogEntryCreate)', registered.includes('guildAuditLogEntryCreate'));
+const aliases = new Set(['auditLogEntryCreate']); // v15 compatibility alias
+check('every event name is a real gateway event', registered.every((name) => aliases.has(name) || Object.values(require('discord.js').Events).includes(name)));
+
 console.log('\n[4] Utils');
 check('parseDuration 10m', parseDuration('10m') === 600_000);
 check('formatDuration 90061000', formatDuration(90_061_000) === '1d 1h');

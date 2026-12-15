@@ -14,7 +14,8 @@ module.exports = createModuleCommand({
     { key: 'punishBots', label: 'Punish bot accounts', type: 'boolean' },
     { key: 'protectPermissions', label: 'Permission monitoring', type: 'boolean' },
     { key: 'punishPermissionAbuse', label: 'Punish permission abuse', type: 'boolean' },
-    { key: 'roleGuard', label: 'Role changes: kick non-whitelisted', type: 'boolean' },
+    { key: 'roleGuard', label: 'Role changes: only whitelisted', type: 'boolean' },
+    { key: 'roleGuardAction', label: 'Role changes: punishment', type: 'choice', choices: ['strip', 'kick'] },
     { key: 'alertOnEveryAction', label: 'Log every destructive action', type: 'boolean' },
   ],
 });

@@ -44,6 +44,19 @@ function isStaff(member, settings) {
   return member.permissions.has(PermissionFlagsBits.ManageGuild) || member.permissions.has(PermissionFlagsBits.Administrator);
 }
 
+/**
+ * Trusted = may control SENTRIX itself (whitelist, modules, config).
+ * Administrator permission alone is NOT enough: only the server owner, the
+ * bot developer and whitelisted users/roles count.
+ */
+function isTrusted(member, settings) {
+  if (!member) return false;
+  if (isDeveloper(member.id)) return true;
+  if (member.guild && member.id === member.guild.ownerId) return true;
+  if (settings && member.guild && isWhitelisted(member.guild, settings, member)) return true;
+  return false;
+}
+
 /** Human readable list of permissions a member has that are dangerous. */
 function dangerousPermissions(member) {
   const perms = [
@@ -59,4 +72,4 @@ function dangerousPermissions(member) {
   return perms.filter(([, bit]) => member.permissions.has(bit)).map(([name]) => name);
 }
 
-module.exports = { ownerIds, isDeveloper, isWhitelisted, isStaff, dangerousPermissions };
+module.exports = { ownerIds, isDeveloper, isWhitelisted, isTrusted, isStaff, dangerousPermissions };

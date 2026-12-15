@@ -1,11 +1,24 @@
 'use strict';
-const { isStaff, isDeveloper } = require('../utils/permissions');
+const { isStaff, isDeveloper, isTrusted } = require('../utils/permissions');
 const { error } = require('../utils/embeds');
 const logger = require('../logger');
 
 async function executeCommand(client, command, ctx) {
   if (command.ownerOnly && !isDeveloper(ctx.author.id)) {
     await ctx.reply({ embeds: [error('Owner only', 'This command is restricted to the bot developer.')] });
+    return;
+  }
+
+  // Security commands are whitelist-only: Administrator alone is not enough.
+  if (command.adminOnly && command.category === 'security' && !isTrusted(ctx.member, ctx.settings)) {
+    await ctx.reply({
+      embeds: [
+        error(
+          'Whitelist only',
+          'Only the server owner and **whitelisted** members can configure SENTRIX. Ask an owner or a whitelisted admin to add you from the dashboard.'
+        ),
+      ],
+    });
     return;
   }
 
