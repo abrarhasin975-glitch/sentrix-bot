@@ -168,8 +168,11 @@ To push them manually: `npm run deploy`.
 >
 > **Strict role guard:** whitelisted members (plus the server owner and the bot
 > developer) can create, edit, move, assign and delete roles freely. Anybody
-> else who touches a role is **kicked immediately** and the change is rolled
-> back where Discord allows it. Toggle: dashboard → Anti-Nuke → *Role changes*.
+> else — **even an Administrator** — loses **every role** the moment they touch
+> a role, and the change is rolled back where Discord allows it. The punishment
+> can be switched to *kick* (dashboard → Anti-Nuke → *Role changes: punishment*).
+> Security commands (`/whitelist`, `/antinuke`, `/config`, …) are whitelist-only
+> too: Administrator permission alone does not unlock them.
 
 ---
 
