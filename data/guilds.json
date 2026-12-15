@@ -29,7 +29,8 @@
       "punishBots": true,
       "alertOnEveryAction": false,
       "protectPermissions": true,
-      "punishPermissionAbuse": false
+      "punishPermissionAbuse": false,
+      "roleGuard": true
     },
     "antiSpam": {
       "enabled": true,
@@ -109,7 +110,8 @@
       "punishBots": true,
       "alertOnEveryAction": false,
       "protectPermissions": true,
-      "punishPermissionAbuse": false
+      "punishPermissionAbuse": false,
+      "roleGuard": true
     },
     "antiSpam": {
       "enabled": true,
