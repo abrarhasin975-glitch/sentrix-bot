@@ -1,5 +1,5 @@
 'use strict';
-const { REST, Routes, SlashCommandBuilder, PermissionFlagsBits } = require('discord.js');
+const { REST, Routes, SlashCommandBuilder } = require('discord.js');
 const logger = require('./logger');
 
 const OPTION_BUILDER = {
@@ -55,7 +55,9 @@ function buildSlashData(command) {
     for (const option of slash) addOption(builder, option);
   }
 
-  if (command.adminOnly) builder.setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild);
+  // Admin commands stay visible to everybody: the real gate is in the command
+  // executor, which allows Manage-Server holders *and* whitelisted members.
+  // A default-permission filter would hide them from whitelisted non-admins.
   return builder.toJSON();
 }
 
@@ -94,11 +96,16 @@ async function deploy(client) {
   const extraGuild = (process.env.GUILD_ID || '').trim();
   if (extraGuild && !guildIds.includes(extraGuild)) guildIds.push(extraGuild);
 
-  if (!guildIds.length) {
+  // Always publish the commands globally as well: a server that joins while the
+  // bot is restarting never misses them, because global commands work everywhere.
+  try {
     await rest.put(Routes.applicationCommands(appId), { body });
-    logger.info(`Registered ${body.length} slash command(s) globally (can take up to 1 hour to appear)`);
-    return;
+    logger.info(`Registered ${body.length} slash command(s) globally`);
+  } catch (err) {
+    logger.warn(`Global slash command registration failed: ${err.message}`);
   }
+
+  if (!guildIds.length) return;
 
   let done = 0;
   for (const guildId of guildIds) {
