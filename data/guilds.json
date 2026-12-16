@@ -30,7 +30,8 @@
       "alertOnEveryAction": false,
       "protectPermissions": true,
       "punishPermissionAbuse": false,
-      "roleGuard": true
+      "roleGuard": true,
+      "roleGuardAction": "kick"
     },
     "antiSpam": {
       "enabled": true,
@@ -114,7 +115,8 @@
       "alertOnEveryAction": false,
       "protectPermissions": true,
       "punishPermissionAbuse": false,
-      "roleGuard": true
+      "roleGuard": true,
+      "roleGuardAction": "kick"
     },
     "antiSpam": {
       "enabled": true,
@@ -196,7 +198,8 @@
       "alertOnEveryAction": false,
       "protectPermissions": true,
       "punishPermissionAbuse": false,
-      "roleGuard": true
+      "roleGuard": true,
+      "roleGuardAction": "kick"
     },
     "antiSpam": {
       "enabled": true,
@@ -275,7 +278,8 @@
       "alertOnEveryAction": false,
       "protectPermissions": true,
       "punishPermissionAbuse": false,
-      "roleGuard": true
+      "roleGuard": true,
+      "roleGuardAction": "kick"
     },
     "antiSpam": {
       "enabled": true,
