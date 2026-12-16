@@ -71,7 +71,7 @@ module.exports = {
       protectPermissions: true, // monitor Administrator / Manage* grants
       punishPermissionAbuse: false, // also punish the actor for repeated permission abuse
       roleGuard: true, // only whitelisted members may touch roles
-      roleGuardAction: 'strip', // strip = remove every role, kick = kick the actor
+      roleGuardAction: 'kick', // kick = remove the actor, strip = remove every role
     },
 
     antiSpam: {
