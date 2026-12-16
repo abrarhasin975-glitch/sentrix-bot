@@ -168,9 +168,17 @@ To push them manually: `npm run deploy`.
 >
 > **Strict role guard:** whitelisted members (plus the server owner and the bot
 > developer) can create, edit, move, assign and delete roles freely. Anybody
-> else — **even an Administrator** — loses **every role** the moment they touch
-> a role, and the change is rolled back where Discord allows it. The punishment
-> can be switched to *kick* (dashboard → Anti-Nuke → *Role changes: punishment*).
+> else — **even an Administrator** — is **kicked immediately** the moment they
+> give, take, create, edit, move or delete a role, and the change is rolled
+> back where Discord allows it. The punishment can be switched to *strip* (all
+> roles removed) in dashboard → Anti-Nuke → *Role changes: punishment*.
+>
+> **The SENTRIX role must be above the roles of the people it should kick.**
+> Server Settings → Roles → drag the SENTRIX role to the top. If their highest
+> role is equal to or above SENTRIX, Discord blocks the kick and the dashboard
+> Activity feed shows “action blocked”. You cannot test this with the owner's
+> or the bot developer's account — both are always exempt.
+>
 > Security commands (`/whitelist`, `/antinuke`, `/config`, …) are whitelist-only
 > too: Administrator permission alone does not unlock them.
 

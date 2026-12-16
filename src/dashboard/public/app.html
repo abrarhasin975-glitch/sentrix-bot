@@ -508,7 +508,7 @@ function whitelistPanel() {
     '<div class="grid2">' +
       '<div class="card">' +
         '<h3>👤 Trusted users <span class="counter">' + whitelist.users.length + ' trusted</span></h3>' +
-        '<p class="hint">A trusted user can do <b>everything</b> in this server — create, edit, move, assign or delete roles, mass delete channels — without ever being auto-punished. Anybody else, <b>even an Administrator</b>, loses <b>all of their roles</b> the moment they touch a role, and the change is rolled back.</p>' +
+        '<p class="hint">A trusted user can do <b>everything</b> in this server — create, edit, move, assign or delete roles, mass delete channels — without ever being auto-punished. Anybody else, <b>even an Administrator</b>, is <b>kicked</b> the moment they give or take a role, and the change is rolled back. The SENTRIX role must sit above their roles for the kick to work.</p>' +
         users +
         '<div class="row" style="margin-top:14px">' +
           '<label class="field" style="margin:0"><span>User ID(s) — comma, space or new line</span>' +
