@@ -2,6 +2,7 @@
 const store = require('../database');
 const { auditLog } = require('../security/alerts');
 const { formatDuration } = require('../utils/time');
+const { nameOf } = require('../utils/embeds');
 
 module.exports = {
   name: 'guildMemberRemove',
@@ -16,10 +17,12 @@ module.exports = {
 
     await auditLog(guild, {
       title: '📤 Member left',
-      description: `**${member.user.tag}** (\`${member.id}\`)`,
+      color: 0xf59e0b,
+      thumbnail: member.user?.displayAvatarURL?.({ size: 64, extension: 'png' }),
+      description: `**${nameOf(member)}** left the server.`,
       fields: [
-        { name: 'Stayed for', value: stayed, inline: true },
-        { name: 'Members', value: String(guild.memberCount), inline: true },
+        { name: '⏳ Stayed for', value: `**${stayed}**`, inline: true },
+        { name: '👥 Members now', value: `**${guild.memberCount}**`, inline: true },
       ],
     });
   },

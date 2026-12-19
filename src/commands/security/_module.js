@@ -1,6 +1,6 @@
 'use strict';
 const store = require('../../database');
-const { success, error, warning, info } = require('../../utils/embeds');
+const { success, error, warning, build, moduleColor } = require('../../utils/embeds');
 
 const kebab = (key) => String(key).replace(/([A-Z])/g, '-$1').toLowerCase();
 const norm = (value) => String(value).toLowerCase().replace(/[-_\s]/g, '');
@@ -56,8 +56,9 @@ function createModuleCommand({ name, module: moduleKey, description, aliases = [
       return { name: field.label, value: display, inline: true };
     });
 
-    return info(
-      `${name} · settings`,
+    return build(
+      moduleColor(moduleKey),
+      `⚙️ ${name} · settings`,
       `${mod.enabled ? '🟢 Module is **enabled**' : '🔴 Module is **disabled**'}${intro ? `\n${intro}` : ''}`,
       out
     );

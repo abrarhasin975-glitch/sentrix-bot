@@ -5,6 +5,7 @@ const logger = require('../logger');
 const { punish, resolveMember } = require('./actions');
 const { securityAlert, auditLog } = require('./alerts');
 const { isWhitelisted } = require('../utils/permissions');
+const { nameOf } = require('../utils/embeds');
 const { bump, reset } = require('./buckets');
 const roleGuard = require('./roleGuard');
 
@@ -64,12 +65,21 @@ function humanize(action) {
 
 function targetString(entry) {
   const target = entry.target;
-  if (!target) return entry.targetId ? `\`${entry.targetId}\`` : '—';
+  if (!target) return 'Unknown';
   if (typeof target === 'string') return target;
-  if (target.name) return `${target.name} (\`${target.id}\`)`;
-  if (target.tag) return `${target.tag} (\`${target.id}\`)`;
-  if (target.user) return `${target.user.tag} (\`${target.id}\`)`;
-  return entry.targetId ? `\`${entry.targetId}\`` : '—';
+  if (target.name) return `**${target.name}**`;
+  if (target.user) return `**${nameOf(target.user)}**`;
+  if (target.tag) return `**${String(target.tag).split('#')[0]}**`;
+  return 'Unknown';
+}
+
+/** Colour + icon by audit-action kind. */
+function actionStyle(action) {
+  const name = humanize(action);
+  if (/delete|ban|kick|prune/i.test(name)) return { icon: '🗑️', color: 0xed4245 };
+  if (/create|add|join/i.test(name)) return { icon: '✨', color: 0x57f287 };
+  if (/update|edit/i.test(name)) return { icon: '✏️', color: 0x3498db };
+  return { icon: '📋', color: 0x5865f2 };
 }
 
 function changesString(entry) {
@@ -87,15 +97,19 @@ async function handleEntry(entry, guild, client) {
   if (!entry.executorId) return;
 
   const executor = await resolveMember(guild, entry.executorId);
-  const actor = executor ? `${executor.user.tag} (\`${executor.id}\`)` : `\`${entry.executorId}\``;
+  const actor = nameOf(executor || entry.executor);
 
   if (settings.channels.log && LOGGABLE.has(entry.action)) {
+    const style = actionStyle(entry.action);
     await auditLog(guild, {
-      title: `📋 ${humanize(entry.action)}`,
-      description: `**Actor:** ${actor}${entry.reason ? `\n**Reason:** ${entry.reason}` : ''}`,
+      title: `${style.icon} ${humanize(entry.action)}`,
+      color: style.color,
+      description: `Performed by **${actor}**${entry.reason ? `\n> 📝 ${entry.reason}` : ''}`,
+      thumbnail: entry.executor?.displayAvatarURL?.({ size: 64, extension: 'png' }),
       fields: [
-        { name: 'Target', value: targetString(entry), inline: true },
-        { name: 'Changes', value: changesString(entry) || '—', inline: true },
+        { name: '👤 Actor', value: `**${actor}**`, inline: true },
+        { name: '🎯 Target', value: targetString(entry), inline: true },
+        { name: '🔧 Changes', value: changesString(entry) || '—', inline: true },
       ],
     });
   }
@@ -124,10 +138,11 @@ async function handleEntry(entry, guild, client) {
     await securityAlert(guild, {
       severity: 'medium',
       title: 'Destructive action detected',
-      description: `${actor} performed **${meta.label}**.`,
+      description: `**${actor}** performed **${meta.label}**.`,
       fields: [
-        { name: 'Points', value: `${score} / ${settings.antiNuke.threshold}`, inline: true },
-        { name: 'Target', value: targetString(entry), inline: true },
+        { name: '👤 Actor', value: `**${actor}**`, inline: true },
+        { name: '🎯 Target', value: targetString(entry), inline: true },
+        { name: '⚡ Points', value: `**${score}** / ${settings.antiNuke.threshold}`, inline: true },
       ],
     });
   }

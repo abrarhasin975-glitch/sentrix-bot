@@ -1,7 +1,7 @@
 'use strict';
 const { PermissionFlagsBits } = require('discord.js');
 const { resolveMember, parseDurationLoose } = require('../../utils/parse');
-const { success, error } = require('../../utils/embeds');
+const { success, error, nameOf } = require('../../utils/embeds');
 const { formatDuration } = require('../../utils/time');
 
 const MAX_MS = 28 * 24 * 60 * 60 * 1000;
@@ -37,7 +37,7 @@ module.exports = {
 
     const me = ctx.guild.members.me;
     if (me && target.roles.highest.position >= me.roles.highest.position) {
-      return ctx.reply({ embeds: [error('Role too high', `${target.user.tag} has a role above mine.`)] });
+      return ctx.reply({ embeds: [error('Role too high', `**${nameOf(target)}** has a role above mine.`)] });
     }
 
     const reason = ctx.args.slice(2).join(' ').trim() || 'No reason provided';
@@ -47,7 +47,13 @@ module.exports = {
       embeds: [
         success(
           'Member timed out',
-          `**${target.user.tag}** is muted for **${formatDuration(ms)}**.\n**Reason:** ${reason}`
+          `**${nameOf(target)}** is muted for **${formatDuration(ms)}**.`,
+          [
+            { name: '👤 User', value: `**${nameOf(target)}**`, inline: true },
+            { name: '⏳ Duration', value: `**${formatDuration(ms)}**`, inline: true },
+            { name: '🛡️ Moderator', value: `**${nameOf(ctx.member || ctx.author)}**`, inline: true },
+            { name: '📄 Reason', value: reason.slice(0, 900), inline: false },
+          ]
         ),
       ],
     });

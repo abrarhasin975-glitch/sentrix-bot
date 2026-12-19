@@ -7,7 +7,7 @@ const { scanMessage } = require('../security/contentFilter');
 const antiSpam = require('../security/antiSpam');
 const { punish } = require('../security/actions');
 const { securityAlert } = require('../security/alerts');
-const { info } = require('../utils/embeds');
+const { info, nameOf } = require('../utils/embeds');
 
 function buildContext(client, message) {
   return {
@@ -59,10 +59,11 @@ async function handleThreat(message, verdict, module) {
   await securityAlert(message.guild, {
     severity: module === 'Anti-Scam' ? 'critical' : 'medium',
     title: `${module} · message removed`,
-    description: `<@${message.author.id}> · ${verdict.label}`,
+    description: `**${nameOf(message.member || message.author)}** posted a message matching **${verdict.label}**.`,
+    thumbnail: message.author.displayAvatarURL?.({ size: 64, extension: 'png' }),
     fields: [
-      { name: 'Channel', value: `<#${message.channel.id}>`, inline: true },
-      { name: 'Action', value: 'message deleted only', inline: true },
+      { name: '💬 Channel', value: `<#${message.channel.id}>`, inline: true },
+      { name: '🧹 Action', value: 'message deleted', inline: true },
     ],
   });
 }

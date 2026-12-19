@@ -1,6 +1,6 @@
 'use strict';
 const store = require('../../database');
-const { success, error, info } = require('../../utils/embeds');
+const { success, error, info, nameOf } = require('../../utils/embeds');
 const { resolveMember, resolveRole } = require('../../utils/parse');
 
 module.exports = {
@@ -40,18 +40,25 @@ module.exports = {
 
     if (['list', 'show', 'view'].includes(action)) {
       const users = whitelist.users.length
-        ? whitelist.users
-            .map((id) => {
-              const member = ctx.guild.members.cache.get(id);
-              return `${member ? `**${member.user.tag}** — ` : ''}\`${id}\` · <@${id}>`;
-            })
-            .join('\n')
+        ? (
+            await Promise.all(
+              whitelist.users.map(async (id) => {
+                const member = ctx.guild.members.cache.get(id);
+                let user = member?.user || ctx.client.users.cache.get(id);
+                if (!user) user = await ctx.client.users.fetch(id).catch(() => null);
+                if (!user) return '👤 *unknown user*';
+                const name = nameOf(member || user);
+                const tags = `${user.bot ? ' 🤖' : ''}${member ? '' : ' · *not in server*'}`;
+                return `👤 **${name}**${tags}`;
+              })
+            )
+          ).join('\n')
         : '*none*';
       const roles = whitelist.roles.length
         ? whitelist.roles
             .map((id) => {
               const role = ctx.guild.roles.cache.get(id);
-              return `${role ? `**@${role.name}** — ` : ''}\`${id}\``;
+              return role ? `🎭 **@${role.name}**` : '🎭 *deleted role*';
             })
             .join('\n')
         : '*none*';
@@ -59,23 +66,27 @@ module.exports = {
       return ctx.reply({
         embeds: [
           info(
-            'Whitelist',
+            `Whitelist · ${ctx.guild.name}`,
             [
-              `**Trusted users (${whitelist.users.length})**\n${users}`,
+              `**👤 Trusted users (${whitelist.users.length})**\n${users}`,
               '',
-              `**Trusted roles (${whitelist.roles.length})**\n${roles}`,
+              `**🎭 Trusted roles (${whitelist.roles.length})**\n${roles}`,
               '',
-              '> Trusted members can do **anything** — create, edit, move or delete roles, delete channels — and are never auto-punished.',
-              '> Anybody else who creates or changes a role is **kicked immediately**.',
-              '> The server owner and the bot developer are always exempt.',
-            ].join('\n')
+              '> ✅ Trusted members can do **anything** — create, edit, move or delete roles, delete channels — and are never auto-punished.',
+              '> ⛔ Anybody else who creates or changes a role is **kicked immediately**.',
+              '> 👑 The server owner and the bot developer are always exempt.',
+            ].join('\n'),
+            [
+              { name: '➕ Add', value: '`/whitelist add` — pick a user or role', inline: true },
+              { name: '➖ Remove', value: '`/whitelist remove` — pick a user or role', inline: true },
+            ]
           ),
         ],
       });
     }
 
     if (!['add', 'remove', 'delete', 'del'].includes(action)) {
-      return ctx.reply({ embeds: [error('Unknown option', 'Use `whitelist add|remove|list [user|role|ID]`')] });
+      return ctx.reply({ embeds: [error('Unknown option', 'Use `/whitelist add`, `/whitelist remove` or `/whitelist list`.')] });
     }
 
     const tokens = rest
@@ -86,7 +97,12 @@ module.exports = {
 
     if (!tokens.length) {
       return ctx.reply({
-        embeds: [error('Target required', `Usage: \`whitelist ${action} @user\` or \`whitelist ${action} @role\`\nMultiple targets: \`whitelist ${action} 111111111111111111 222222222222222222\``)],
+        embeds: [
+          error(
+            'Target required',
+            `Use \`/whitelist ${action}\` and pick a user or role, or mention them in chat.\nYou can also paste several user IDs at once.`
+          ),
+        ],
       });
     }
 
@@ -104,17 +120,17 @@ module.exports = {
       }
 
       if (!member && !role) {
-        skipped.push(`\`${token}\` — not found`);
+        skipped.push('❓ Unknown user or role — not found');
         continue;
       }
       if (role && role.id === ctx.guild.id) {
-        skipped.push('`@everyone` — not allowed');
+        skipped.push('⛔ `@everyone` — not allowed');
         continue;
       }
 
       const id = member ? member.id : role.id;
       const list = member ? whitelist.users : whitelist.roles;
-      const label = member ? `**${member.user.tag}** (\`${id}\`)` : `**@${role.name}** (\`${id}\`)`;
+      const label = member ? `👤 **${nameOf(member)}**` : `🎭 **@${role.name}**`;
 
       if (action === 'add') {
         if (list.includes(id)) {
@@ -140,12 +156,25 @@ module.exports = {
 
     store.save(ctx.guild.id);
 
-    const lines = [added.join('\n')];
-    if (skipped.length) lines.push('', `**Skipped**\n${skipped.join('\n')}`);
-    if (action === 'add') {
-      lines.push('', '> They can now do anything in this server. Anybody else who touches a role gets kicked.');
+    const isAdd = action === 'add';
+    const fields = [];
+    if (skipped.length) fields.push({ name: '⏭️ Skipped', value: skipped.join('\n').slice(0, 1000), inline: false });
+    if (isAdd) {
+      fields.push({
+        name: '🛡️ What changed',
+        value: '> They can now do anything in this server.\n> Anybody else who touches a role gets **kicked**.',
+        inline: false,
+      });
     }
 
-    return ctx.reply({ embeds: [success(action === 'add' ? 'Whitelisted' : 'Removed', lines.join('\n'))] });
+    return ctx.reply({
+      embeds: [
+        success(
+          isAdd ? `Whitelisted · ${added.length}` : `Removed · ${added.length}`,
+          added.join('\n').slice(0, 1000),
+          fields
+        ),
+      ],
+    });
   },
 };

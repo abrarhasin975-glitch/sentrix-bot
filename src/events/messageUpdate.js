@@ -1,6 +1,7 @@
 'use strict';
 const store = require('../database');
 const { auditLog } = require('../security/alerts');
+const { nameOf } = require('../utils/embeds');
 
 module.exports = {
   name: 'messageUpdate',
@@ -13,10 +14,12 @@ module.exports = {
 
     await auditLog(newMessage.guild, {
       title: '✏️ Message edited',
-      description: `**Author:** ${newMessage.author.tag} (\`${newMessage.author.id}\`)\n**Channel:** <#${newMessage.channelId}>\n[Jump to message](${newMessage.url})`,
+      color: 0x3498db,
+      thumbnail: newMessage.author.displayAvatarURL?.({ size: 64, extension: 'png' }),
+      description: `**${nameOf(newMessage.member || newMessage.author)}** edited a message in <#${newMessage.channelId}>.\n[🔗 Jump to message](${newMessage.url})`,
       fields: [
-        { name: 'Before', value: (oldMessage.content || '*[unknown]*').slice(0, 900) },
-        { name: 'After', value: (newMessage.content || '*[unknown]*').slice(0, 900) },
+        { name: '⬅️ Before', value: (oldMessage.content || '*[unknown]*').slice(0, 900) },
+        { name: '➡️ After', value: (newMessage.content || '*[unknown]*').slice(0, 900) },
       ],
     });
   },

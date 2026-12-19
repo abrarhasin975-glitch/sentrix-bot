@@ -5,6 +5,7 @@ const { punish } = require('./actions');
 const { securityAlert, auditLog } = require('./alerts');
 const { lockdown } = require('./lockdown');
 const { ageInDays, formatDuration } = require('../utils/time');
+const { nameOf } = require('../utils/embeds');
 
 /** guildId -> timestamps of recent joins */
 const joins = new Map();
@@ -37,10 +38,12 @@ async function onJoin(member) {
   if (cfg.alertOnJoin && settings.channels.log) {
     await auditLog(guild, {
       title: '📥 Member joined',
-      description: `<@${member.id}> · ${member.user.tag}`,
+      color: 0x57f287,
+      thumbnail: member.user?.displayAvatarURL?.({ size: 64, extension: 'png' }),
+      description: `**${nameOf(member)}** joined the server.`,
       fields: [
-        { name: 'Account created', value: `${accountAge.toFixed(1)} days ago`, inline: true },
-        { name: 'Members', value: String(guild.memberCount), inline: true },
+        { name: '📅 Account created', value: `${accountAge.toFixed(1)} days ago`, inline: true },
+        { name: '👥 Members', value: String(guild.memberCount), inline: true },
       ],
     });
   }
@@ -76,9 +79,9 @@ async function onJoin(member) {
       title: 'Raid detected',
       description: `**${recent.length} members** joined within **${cfg.joinWindow}s**. Raid mode is now active for **${formatDuration(cfg.raidCooldown * 1000)}**.`,
       fields: [
-        { name: 'New members will be', value: `\`${cfg.action}\``, inline: true },
-        { name: 'Lockdown', value: cfg.lockdownOnRaid ? 'activated' : 'not configured', inline: true },
-        { name: 'Latest account age', value: `${accountAge.toFixed(1)} days`, inline: true },
+        { name: '⚡ New members will be', value: `**${cfg.action}**`, inline: true },
+        { name: '🔒 Lockdown', value: cfg.lockdownOnRaid ? '✅ activated' : '➖ not configured', inline: true },
+        { name: '📅 Latest account age', value: `${accountAge.toFixed(1)} days`, inline: true },
       ],
     });
 

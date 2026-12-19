@@ -7,6 +7,7 @@ const { isWhitelisted } = require('../utils/permissions');
 const { securityAlert } = require('./alerts');
 const { bump } = require('./buckets');
 const { punish, resolveMember } = require('./actions');
+const { nameOf, moduleColor } = require('../utils/embeds');
 
 const DANGEROUS = [
   [PermissionFlagsBits.Administrator, 'Administrator'],
@@ -48,7 +49,7 @@ async function respond(guild, settings, { executorId, description, revert, targe
   if (!executorId || executorId === guild.client.user.id) return;
 
   const executor = await resolveMember(guild, executorId);
-  const actor = executor ? `${executor.user.tag} (\`${executor.id}\`)` : `\`${executorId}\``;
+  const actor = nameOf(executor);
 
   if (isWhitelisted(guild, settings, executor || executorId)) {
     logger.debug(`Permission monitor: ${actor} is whitelisted, skipping`);
@@ -58,11 +59,14 @@ async function respond(guild, settings, { executorId, description, revert, targe
   await securityAlert(guild, {
     severity: 'high',
     title: 'Permission escalation detected',
-    description: `${actor} ${description}.`,
+    description: `**${actor}** ${description}.`,
+    thumbnail: executor?.user?.displayAvatarURL?.({ size: 96, extension: 'png' }),
+    color: moduleColor('Permission'),
     fields: [
-      { name: 'Target', value: targetLabel || '—', inline: true },
-      { name: 'Automatic revert', value: revert ? 'yes' : 'no', inline: true },
-      { name: 'Advice', value: 'If this was a legitimate change, whitelist that user: `!whitelist add @user`', inline: false },
+      { name: '👤 Actor', value: `**${actor}**`, inline: true },
+      { name: '🎯 Target', value: targetLabel || 'Unknown', inline: true },
+      { name: '♻️ Auto revert', value: revert ? '✅ reverted' : '❌ no', inline: true },
+      { name: '💡 Advice', value: 'If this was a legitimate change, whitelist that member from the dashboard.', inline: false },
     ],
   });
 
@@ -103,7 +107,7 @@ async function onRoleCreate(role) {
   await respond(role.guild, settings, {
     executorId: found.executorId,
     description: `created role **${role.name}** with ${dangerous.join(', ')}`,
-    targetLabel: `<@&${role.id}>`,
+    targetLabel: `**@${role.name}**`,
     revert: async () => {
       if (role.managed || !role.editable) return;
       await role.setPermissions(role.permissions.remove(DANGEROUS_BITS), 'Security: unauthorised role permissions');
@@ -127,7 +131,7 @@ async function onRoleUpdate(oldRole, newRole) {
   await respond(newRole.guild, settings, {
     executorId: found.executorId,
     description: `gave **${addedDangerous.join(', ')}** to role **${newRole.name}**`,
-    targetLabel: `<@&${newRole.id}>`,
+    targetLabel: `**@${newRole.name}**`,
     revert: async () => {
       if (!newRole.editable) return;
       await newRole.setPermissions(newRole.permissions.remove(DANGEROUS_BITS), 'Security: unauthorised permission grant');
@@ -153,8 +157,8 @@ async function onMemberRoles(oldMember, newMember) {
 
   await respond(newMember.guild, settings, {
     executorId: found.executorId,
-    description: `gave ${names} to **${newMember.user.tag}** (grants elevated permissions)`,
-    targetLabel: `<@${newMember.id}>`,
+    description: `gave ${names} to **${nameOf(newMember)}** (grants elevated permissions)`,
+    targetLabel: `**${nameOf(newMember)}**`,
     revert: async () => {
       await newMember.roles.remove(dangerousRoles, 'Security: unauthorised role grant');
     },

@@ -1,6 +1,7 @@
 'use strict';
 const store = require('../database');
 const { auditLog } = require('../security/alerts');
+const { nameOf } = require('../utils/embeds');
 
 function snippet(content) {
   if (!content) return '*[content unavailable]*';
@@ -16,8 +17,10 @@ module.exports = {
 
     await auditLog(message.guild, {
       title: '🗑️ Message deleted',
-      description: `**Author:** ${message.author.tag} (\`${message.author.id}\`)\n**Channel:** <#${message.channelId}>`,
-      fields: [{ name: 'Content', value: snippet(message.content) }],
+      color: 0xed4245,
+      thumbnail: message.author.displayAvatarURL?.({ size: 64, extension: 'png' }),
+      description: `A message from **${nameOf(message.member || message.author)}** was deleted in <#${message.channelId}>.`,
+      fields: [{ name: '💬 Content', value: snippet(message.content) }],
     });
   },
 };

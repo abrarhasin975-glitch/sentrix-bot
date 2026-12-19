@@ -3,6 +3,8 @@ const store = require('../database');
 const logger = require('../logger');
 const { auditLog } = require('../security/alerts');
 const permissionMonitor = require('../security/permissionMonitor');
+const { nameOf } = require('../utils/embeds');
+const roleName = (role) => `**@${role.name}**`;
 
 module.exports = {
   name: 'guildMemberUpdate',
@@ -23,10 +25,12 @@ module.exports = {
     if (oldMember.nickname !== newMember.nickname) {
       await auditLog(guild, {
         title: '📝 Nickname changed',
-        description: `<@${newMember.id}>`,
+        color: 0x3498db,
+        thumbnail: newMember.user?.displayAvatarURL?.({ size: 64, extension: 'png' }),
+        description: `**${nameOf(newMember)}** changed their nickname.`,
         fields: [
-          { name: 'Before', value: oldMember.nickname ? `\`${oldMember.nickname}\`` : '*none*', inline: true },
-          { name: 'After', value: newMember.nickname ? `\`${newMember.nickname}\`` : '*none*', inline: true },
+          { name: '⬅️ Before', value: oldMember.nickname ? `**${oldMember.nickname}**` : '*none*', inline: true },
+          { name: '➡️ After', value: newMember.nickname ? `**${newMember.nickname}**` : '*none*', inline: true },
         ],
       });
     }
@@ -37,10 +41,12 @@ module.exports = {
     if (added.size || removed.size) {
       await auditLog(guild, {
         title: '🎭 Member roles updated',
-        description: `<@${newMember.id}> · ${newMember.user.tag}`,
+        color: added.size ? 0x57f287 : 0xf59e0b,
+        thumbnail: newMember.user?.displayAvatarURL?.({ size: 64, extension: 'png' }),
+        description: `Roles for **${nameOf(newMember)}** were updated.`,
         fields: [
-          added.size ? { name: 'Added', value: added.map((r) => `<@&${r.id}>`).join(', ').slice(0, 1000) } : null,
-          removed.size ? { name: 'Removed', value: removed.map((r) => `<@&${r.id}>`).join(', ').slice(0, 1000) } : null,
+          added.size ? { name: '➕ Added', value: added.map(roleName).join(', ').slice(0, 1000) } : null,
+          removed.size ? { name: '➖ Removed', value: removed.map(roleName).join(', ').slice(0, 1000) } : null,
         ].filter(Boolean),
       });
     }

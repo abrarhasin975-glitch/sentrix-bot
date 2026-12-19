@@ -3,7 +3,7 @@ const { EmbedBuilder } = require('discord.js');
 const store = require('../database');
 const logger = require('../logger');
 const { deployToGuild } = require('../deploy');
-const config = require('../../config/default');
+const { colors, FOOTER } = require('../utils/embeds');
 
 module.exports = {
   name: 'guildCreate',
@@ -25,8 +25,10 @@ module.exports = {
     }
 
     const embed = new EmbedBuilder()
-      .setColor(config.colors.brand)
-      .setTitle('🛡️ Sentinel Guard is now protecting your server')
+      .setColor(colors.brand)
+      .setAuthor({ name: 'SENTRIX · Security' })
+      .setTitle('🛡️ SENTRIX is now protecting your server')
+      .setThumbnail(client.user?.displayAvatarURL?.({ size: 128, extension: 'png' }) || null)
       .setDescription(
         [
           'Thanks for adding me! A few quick steps and every protection module is live:',
@@ -51,7 +53,7 @@ module.exports = {
           '⚠️ Make sure my role is **above** the roles you want me to moderate, and that the server owner is not the only admin.',
         ].join('\n')
       )
-      .setFooter({ text: 'Sentinel Guard · Security' })
+      .setFooter({ text: FOOTER })
       .setTimestamp();
 
     try {

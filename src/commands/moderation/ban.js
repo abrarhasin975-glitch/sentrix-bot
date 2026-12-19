@@ -1,7 +1,7 @@
 'use strict';
 const { PermissionFlagsBits } = require('discord.js');
 const { resolveMember } = require('../../utils/parse');
-const { success, error } = require('../../utils/embeds');
+const { success, error, nameOf } = require('../../utils/embeds');
 
 module.exports = {
   name: 'ban',
@@ -29,7 +29,13 @@ module.exports = {
         const banned = await ctx.guild.bans.create(user.id, { reason: `${ctx.author.tag}: ${reason}` }).catch((e) => e);
         if (banned instanceof Error) return ctx.reply({ embeds: [error('Ban failed', banned.message.slice(0, 300))] });
         return ctx.reply({
-          embeds: [success('User banned', `**${user.tag}** (\`${user.id}\`) was banned (not a member).\n**Reason:** ${reason}`)],
+          embeds: [
+            success('User banned', `**${nameOf(user)}** was banned from the server.`, [
+              { name: '👤 User', value: `**${nameOf(user)}**`, inline: true },
+              { name: '🛡️ Moderator', value: `**${nameOf(ctx.author)}**`, inline: true },
+              { name: '📄 Reason', value: reason.slice(0, 900), inline: false },
+            ]),
+          ],
         });
       }
       return ctx.reply({ embeds: [error('User not found', 'Mention a member or paste their user ID.')] });
@@ -40,14 +46,20 @@ module.exports = {
 
     const me = ctx.guild.members.me;
     if (me && target.roles.highest.position >= me.roles.highest.position) {
-      return ctx.reply({ embeds: [error('Role too high', `${target.user.tag} has a role above mine. Move my role higher.`)] });
+      return ctx.reply({ embeds: [error('Role too high', `**${nameOf(target)}** has a role above mine. Move my role higher.`)] });
     }
 
     const reason = ctx.args.slice(1).join(' ').trim() || 'No reason provided';
     await ctx.guild.members.ban(target.id, { reason: `${ctx.author.tag} (${ctx.author.id}): ${reason}` });
 
     return ctx.reply({
-      embeds: [success('Member banned', `**${target.user.tag}** (\`${target.id}\`) was banned.\n**Reason:** ${reason}`)],
+      embeds: [
+        success('Member banned', `**${nameOf(target)}** was banned from the server.`, [
+          { name: '👤 User', value: `**${nameOf(target)}**`, inline: true },
+          { name: '🛡️ Moderator', value: `**${nameOf(ctx.member || ctx.author)}**`, inline: true },
+          { name: '📄 Reason', value: reason.slice(0, 900), inline: false },
+        ]),
+      ],
     });
   },
 };

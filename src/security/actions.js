@@ -6,6 +6,7 @@ const logger = require('../logger');
 const events = require('./events');
 const { securityAlert } = require('./alerts');
 const { isWhitelisted } = require('../utils/permissions');
+const { nameOf, moduleColor } = require('../utils/embeds');
 
 const LABELS = {
   ban: 'Banned',
@@ -68,30 +69,40 @@ async function punish(guild, userId, opts = {}) {
   const reason = `[${module}] ${opts.reason || 'Security violation'}`.slice(0, config.maxReasonLength);
   const member = await resolveMember(guild, userId);
 
+  // Name only – no numeric IDs in anything the members can read.
+  const user =
+    member?.user ||
+    guild.client?.users?.cache?.get(userId) ||
+    (await guild.client?.users?.fetch(userId).catch(() => null));
+  const targetName = nameOf(member || user);
+  const avatar = user?.displayAvatarURL?.({ size: 128, extension: 'png' });
+
   if (isWhitelisted(guild, settings, member || userId)) {
     await securityAlert(guild, {
       severity: 'medium',
-      title: `${module} · whitelisted user skipped`,
-      description: `<@${userId}> matched a threat rule but is whitelisted, so no action was taken.`,
-      fields: [{ name: 'Reason', value: opts.reason || 'n/a' }],
+      title: `${module} · whitelisted`,
+      description: `**${targetName}** matched a rule but is whitelisted, so nothing happened.`,
+      fields: [{ name: '📄 Reason', value: `> ${opts.reason || 'n/a'}` }],
+      thumbnail: avatar,
     });
     return { applied: 'none', blocked: 'whitelisted', member };
   }
 
-  const targetName = member ? `${member.user.tag} (\`${member.id}\`)` : `\`${userId}\``;
   const baseFields = [
-    { name: 'User', value: targetName, inline: true },
-    { name: 'Module', value: module, inline: true },
-    { name: 'Reason', value: (opts.reason || 'Security violation').slice(0, 1000), inline: false },
+    { name: '👤 User', value: `**${targetName}**`, inline: true },
+    { name: '🛡️ Module', value: module, inline: true },
+    { name: '📄 Reason', value: `> ${(opts.reason || 'Security violation').slice(0, 900)}`, inline: false },
   ];
-  if (opts.channelId) baseFields.push({ name: 'Channel', value: `<#${opts.channelId}>`, inline: true });
+  if (opts.channelId) baseFields.push({ name: '💬 Channel', value: `<#${opts.channelId}>`, inline: true });
 
   if (action === 'none') {
     await securityAlert(guild, {
       severity,
       title: `${module} · threat detected`,
-      description: `No punishment configured, this is an alert only.`,
+      description: `⚠️ No punishment is configured, this is an alert only.`,
       fields: baseFields,
+      thumbnail: avatar,
+      color: moduleColor(module),
     });
     return { applied: 'none', member };
   }
@@ -102,8 +113,10 @@ async function punish(guild, userId, opts = {}) {
     await securityAlert(guild, {
       severity: 'high',
       title: `${module} · action blocked`,
-      description: `Tried to **${action}** <@${userId}> but Discord permissions blocked it.\n> ${check.reason}`,
+      description: `Tried to **${action}** **${targetName}**, but Discord blocked it.\n> ${check.reason}`,
       fields: baseFields,
+      thumbnail: avatar,
+      color: moduleColor(module),
     });
     return { applied: 'none', blocked: check.reason, member };
   }
@@ -147,13 +160,15 @@ async function punish(guild, userId, opts = {}) {
     await securityAlert(guild, {
       severity: 'high',
       title: `${module} · action failed`,
-      description: `Could not **${action}** <@${userId}>: ${err.message}`,
+      description: `Could not **${action}** **${targetName}**: ${err.message}`,
       fields: baseFields,
+      thumbnail: avatar,
+      color: moduleColor(module),
     });
     return { applied: 'none', blocked: err.message, member };
   }
 
-  logger.guard(`${module}: ${LABELS[action]} ${member ? member.user.tag : userId} (${userId}) in ${guild.name}`);
+  logger.guard(`${module}: ${LABELS[action]} ${targetName} (${userId}) in ${guild.name}`);
 
   events.add({
     type: 'punishment',
@@ -162,7 +177,12 @@ async function punish(guild, userId, opts = {}) {
     guildName: guild.name,
     module,
     title: `${module} · ${LABELS[action]}`,
-    message: `${member ? member.user.tag : userId} — ${(opts.reason || 'Security violation').slice(0, 200)}`,
+    message: `${targetName} — ${(opts.reason || 'Security violation')
+      .replace(/<@&\d+>/g, '@role')
+      .replace(/<@!?\d+>/g, '@member')
+      .replace(/<#\d+>/g, '#channel')
+      .replace(/`\d{15,25}`/g, '')
+      .slice(0, 200)}`,
   });
 
   // during a raid this would flood the alert channel, so it can be silenced
@@ -172,11 +192,10 @@ async function punish(guild, userId, opts = {}) {
     severity,
     log: false,
     title: `${module} · ${LABELS[action]}`,
-    description: `**${member ? member.user.tag : userId}** was ${LABELS[action].toLowerCase()} automatically.`,
-    fields: [
-      ...baseFields,
-      { name: 'Punishment', value: `\`${action}\``, inline: true },
-    ],
+    description: `**${targetName}** was **${LABELS[action].toLowerCase()}** automatically.`,
+    fields: [...baseFields, { name: '⚡ Punishment', value: `**${action}**`, inline: true }],
+    thumbnail: avatar,
+    color: moduleColor(module),
   });
 
   return { applied: action, member };

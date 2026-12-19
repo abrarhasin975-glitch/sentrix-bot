@@ -3,6 +3,7 @@ const { AuditLogEvent } = require('discord.js');
 const logger = require('../logger');
 const { isWhitelisted } = require('../utils/permissions');
 const { punish, resolveMember } = require('./actions');
+const { nameOf } = require('../utils/embeds');
 
 /**
  * Strict role guard.
@@ -132,16 +133,17 @@ async function handle(entry, guild, settings, client) {
   if (isWhitelisted(guild, settings, executor || entry.executorId)) return false;
   if (executor && executor.user.bot && !settings.antiNuke.punishBots) return false;
 
-  const actor = executor ? `${executor.user.tag} (\`${executor.id}\`)` : `\`${entry.executorId}\``;
-  const roleLabel = ROLE_KINDS.has(kind)
-    ? entry.targetId
-      ? `<@&${entry.targetId}>`
-      : '—'
-    : entry.targetId
-      ? `<@${entry.targetId}>`
-      : '—';
+  const actor = nameOf(executor || entry.executor);
+  let roleLabel;
+  if (ROLE_KINDS.has(kind)) {
+    const role = await fetchRole(guild, entry.targetId);
+    roleLabel = role ? `**@${role.name}**` : 'a role';
+  } else {
+    const targetMember = entry.targetId ? await resolveMember(guild, entry.targetId) : null;
+    roleLabel = targetMember ? `**${nameOf(targetMember)}**` : 'a member';
+  }
 
-  logger.guard(`Role guard: ${actor} ${kind} in ${guild.name}`);
+  logger.guard(`Role guard: ${actor} ${kind} ${roleLabel} in ${guild.name}`);
 
   const last = RECENT.get(entry.executorId) || 0;
   if (Date.now() - last < DEDUPE_MS) return true;
